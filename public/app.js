@@ -1,4 +1,5 @@
 // Percolateur : application cliente (aucune dépendance, aucune donnée envoyée à un serveur)
+import { jeuView, setupJeu } from "./jeu.js";
 const STORE_KEY = "iq:v1";
 const HISTORY_DAYS = 30;
 const $ = (s, el = document) => el.querySelector(s);
@@ -119,6 +120,7 @@ function cardHTML(s, { showCat = true, note = false } = {}) {
 // ---------- vues ----------
 let currentCat = "all", query = "", shown = 0;
 const views = {
+  jeu: jeuView,
   jour() {
     if (!edition) return emptyData();
     const cats = categoryList();
@@ -297,6 +299,7 @@ async function render() {
   }
   if (v === "suivis") { setTimeout(() => { state.topics.forEach((t) => (t.lastSeen = Date.now())); save(); }, 4000); }
   if (v === "reglages") setupInstall();
+  if (v === "jeu") setupJeu(app);
 }
 function updateBadges() {
   $("#badge-pins").textContent = state.pins.length || "";
@@ -420,7 +423,16 @@ window.addEventListener("hashchange", () => {
   prevRoute = r;
   render().then(() => { if (backToList) scrollTo(0, lastScroll); else { app.focus({ preventScroll: true }); scrollTo(0, 0); } });
 });
-$("#refresh").addEventListener("click", async () => { await loadEdition(); archives.clear(); render(); updateHeader(); updateBadges(); toast(loadError ? "Hors ligne : édition en cache" : "Édition à jour"); });
+// pas de bouton d'actualisation : l'édition est rechargée quand on revient sur l'appli après 15 minutes
+let loadedAt = Date.now();
+document.addEventListener("visibilitychange", async () => {
+  if (document.visibilityState !== "visible" || Date.now() - loadedAt < 15 * 60e3) return;
+  loadedAt = Date.now();
+  const before = edition?.generatedAt;
+  await loadEdition();
+  if (edition?.generatedAt !== before && route().v !== "lire" && route().v !== "jeu") { archives.clear(); render(); }
+  updateHeader(); updateBadges();
+});
 
 // ---------- installation PWA ----------
 let deferredPrompt = null;

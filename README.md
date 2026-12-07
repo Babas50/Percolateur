@@ -21,6 +21,7 @@ Une application Web installable (PWA) pour lire chaque matin **l'essentiel de l'
 | **Épingles** 📌 | Garder une fiche au-delà de la journée et y ajouter une note perso. La fiche épinglée reste lisible même quand l'édition a changé. |
 | **Suivis** 🔭 | Suivre un sujet dans le temps à partir de mots-clés : histogramme sur 30 jours, frise chronologique des fiches, badge des nouveautés. |
 | **Culture** 🎓 | Article du jour (ou Article de qualité) avec ses points clés, éphéméride détaillée, pages les plus lues de Wikipédia : tout se lit dans l'appli. |
+| **Jeu** 🧩 | **Mots fléchés du jour** : une grille neuve chaque matin (9 x 11 cases, une quarantaine de mots), à remplir au clavier. Boutons Indice, Vérifier, Effacer et Solution ; la progression reste enregistrée sur le téléphone. |
 | **Réglages** ⚙️ | Catégories perso par mots-clés (ex. `climat, GIEC, -football`), choix des rubriques, thème clair/sombre/auto, export et import. |
 
 D'autres choses marchent sans réglage : la lecture hors ligne de la dernière édition (service worker), l'installation sur l'écran d'accueil (Android, iOS, ordinateur) et le respect du mode sombre du système.
@@ -93,6 +94,14 @@ Elles se modifient dans l'appli (**Réglages → Mes priorités**) ou, par défa
 **Affichage** : 40 sujets dans « Tout » et 10 par rubrique, triés par importance (priorité, nombre de rédactions, une), avec un bouton « Voir plus ». Ces nombres se règlent dans **Réglages**.
 
 **Sources** : Le Monde, franceinfo, Le Figaro, BFM, Challenges, Google Actualités (recherche CNP Assurances, Banque Postale, groupe La Poste), Frandroid, Numerama, 01net, Les Numériques, Clubic, Gamekult, Nintendo-Town, Wikipédia. Pour ajouter un flux, modifiez `sources.json` ; pour vérifier qu'un flux répond : **Actions → Vérifier les flux → Run workflow**.
+
+## Mots fléchés du jour
+
+- **La grille est construite par un programme**, pas par l'IA : `scripts/fleches.mjs` place les cases définitions puis remplit la grille par retour arrière (le mot le plus contraint d'abord), à partir d'une liste de mots français courants. La même date donne toujours la même grille.
+- **Gemini rédige seulement les définitions**, en un seul appel groupé par jour. Si Gemini est indisponible, la première définition du Wiktionnaire est raccourcie. Si trop de définitions manquent, la grille de la veille reste en place.
+- La grille est préparée à la **première édition du jour (6h)**, dans `public/data/mots/`. Les 30 dernières sont gardées.
+- **Licence de la liste de mots** : `scripts/data/mots.json` est dérivée de [Lexique 3.83](http://www.lexique.org) (Boris New et Christophe Pallier), sous licence **CC BY-SA 4.0**. La liste dérivée est diffusée sous la même licence (voir `scripts/data/LICENCE.txt`). Les définitions de secours viennent du Wiktionnaire (CC BY-SA). L'attribution est affichée sous la grille.
+- Pour régénérer la liste : `node scripts/build-words.mjs Lexique383.txt` (filtres et mots exclus dans le script). Pour tester une grille sans IA : `node scripts/fleches.mjs --force --no-ai`.
 
 ## Respect des droits
 

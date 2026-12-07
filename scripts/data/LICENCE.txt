@@ -1,0 +1,6 @@
+mots.json est une liste dérivée (filtrée : mots courants de 2 à 10 lettres, sans tiret ni apostrophe)
+de la base Lexique 3.83 de Boris New et Christophe Pallier, www.lexique.org.
+Licence d'origine : Creative Commons Attribution - Partage dans les mêmes conditions 4.0 (CC BY-SA 4.0),
+https://creativecommons.org/licenses/by-sa/4.0/deed.fr
+Cette liste dérivée est diffusée sous la même licence (CC BY-SA 4.0).
+Régénération : node scripts/build-words.mjs chemin/vers/Lexique383.txt

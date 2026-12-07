@@ -41,6 +41,14 @@ jobs:
         if: steps.slot.outputs.run == 'true' && env.HAS_CLAUDE_KEY == 'true'
         run: npm install --no-audit --no-fund
 
+      - name: Mots fléchés du jour (une grille par jour, à la première édition)
+        if: steps.slot.outputs.run == 'true'
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+        run: node scripts/fleches.mjs
+
       - name: Collecter l'actualité
         if: steps.slot.outputs.run == 'true'
         env:
