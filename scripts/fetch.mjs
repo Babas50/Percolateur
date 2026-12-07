@@ -108,8 +108,8 @@ async function articleText(url) {
 
 // ---------- regroupement par sujet ----------
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
-const STOP = new Set("avec dans pour plus mais sans sous entre après avant contre selon depuis leur leurs elle elles nous vous ils sont était être avoir fait faire cette celui celle ceux comme tout tous toute toutes quand quoi dont donc encore aussi très bien même alors deux trois premier première nouvelle nouveau nouveaux nouvelles face vers chez lors fois ainsi mois jour jours année ans semaine direct vidéo video photos info infos voici pourquoi comment quel quelle quels quelles texte selon apres heures suivez".split(" ").map(norm));
-const tokens = (s) => new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w)));
+const STOP = new Set("avec dans pour plus mais sans sous entre après avant contre selon depuis leur leurs elle elles nous vous ils sont était être avoir fait faire cette celui celle ceux comme tout tous toute toutes quand quoi dont donc encore aussi très bien même alors deux trois premier première nouvelle nouveau nouveaux nouvelles face vers chez lors fois ainsi mois jour jours année ans semaine direct vidéo video photos info infos voici pourquoi comment quel quelle quels quelles texte selon apres heures suivez enfin voici quoi faut savoir retenir comment pourquoi bon plan prix meilleurs meilleur test".split(" ").map(norm));
+const tokens = (s) => new Set(norm(s).split(/[^a-z0-9-]+/).map((w) => w.replace(/^-+|-+$/g, "")).filter((w) => (w.length >= 4 || /^\d{2,}$/.test(w)) && !STOP.has(w)));
 
 // mots-clés prioritaires : un mot court (IA, PS5…) doit être un mot entier
 function kwMatcher(keywords = []) {
@@ -120,16 +120,25 @@ function kwMatcher(keywords = []) {
 // regroupement glouton autour d'un titre « graine » (évite les chaînes A~B~C sans rapport)
 function clusterStories(items) {
   const toks = items.map((i) => tokens(i.title));
-  const ext = items.map((i, k) => new Set([...toks[k], ...tokens(i.excerpt.slice(0, 120))]));
+  const ext = items.map((i, k) => new Set([...toks[k], ...tokens(i.excerpt.slice(0, 160))]));
+  // rareté des mots : « Macron » ou « Google » seuls ne suffisent pas à dire qu'il s'agit du même sujet
+  const df = new Map();
+  for (const t of ext) for (const w of t) df.set(w, (df.get(w) || 0) + 1);
+  const N = items.length;
+  const idf = (w) => Math.log((N + 1) / (df.get(w) || 1));
+  const rare = Math.log((N + 1) / 4);
   const clusters = [];
   items.forEach((it, k) => {
     let best = null, bestScore = 0;
     for (const c of clusters) {
       if (c.g.length >= 4 || c.g.some((x) => x.source === it.source)) continue;
-      let common = 0, tcommon = 0;
-      for (const w of ext[c.seed]) if (ext[k].has(w)) common++;
-      for (const w of toks[c.seed]) if (toks[k].has(w)) tcommon++;
-      if (common >= 2 && tcommon >= 1 && common > bestScore) { best = c; bestScore = common; }
+      const tc = [...toks[c.seed]].filter((w) => toks[k].has(w));
+      const ec = [...ext[c.seed]].filter((w) => ext[k].has(w));
+      const tw = tc.reduce((a, w) => a + idf(w), 0);
+      const ew = ec.reduce((a, w) => a + idf(w), 0);
+      const hasRare = tc.some((w) => idf(w) >= rare);
+      const ok = hasRare && (tw >= 2.2 * rare || (tc.length >= 1 && ew >= 3.5 * rare));
+      if (ok && tw + ew > bestScore) { best = c; bestScore = tw + ew; }
     }
     if (best) best.g.push(it); else clusters.push({ seed: k, g: [it] });
   });

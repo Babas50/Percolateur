@@ -92,7 +92,7 @@ Elles se modifient dans l'appli (**Réglages → Mes priorités**) ou, par défa
 
 **Affichage** : 40 sujets dans « Tout » et 10 par rubrique, triés par importance (priorité, nombre de rédactions, une), avec un bouton « Voir plus ». Ces nombres se règlent dans **Réglages**.
 
-**Sources** : Le Monde, franceinfo, Le Figaro, BFM, Challenges, Google Actualités (recherches CNP Assurances / Banque Postale / La Poste et assurance-banque), Frandroid, Numerama, 01net, Les Numériques, Clubic, Gamekult, Nintendo-Town, Wikipédia. Pour ajouter un flux, modifiez `sources.json` ; pour vérifier qu'un flux répond : **Actions → Vérifier les flux → Run workflow**.
+**Sources** : Le Monde, franceinfo, Le Figaro, BFM, Challenges, Google Actualités (recherche CNP Assurances, Banque Postale, groupe La Poste), Frandroid, Numerama, 01net, Les Numériques, Clubic, Gamekult, Nintendo-Town, Wikipédia. Pour ajouter un flux, modifiez `sources.json` ; pour vérifier qu'un flux répond : **Actions → Vérifier les flux → Run workflow**.
 
 ## Respect des droits
 
