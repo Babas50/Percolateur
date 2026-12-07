@@ -1,4 +1,6 @@
-# ☕ Infos quotidiennes
+# ☕ Percolateur
+
+*Infos quotidiennes : l'actu filtrée chaque matin.*
 
 Une application Web installable (PWA) pour lire chaque matin **l'essentiel de l'actualité**, les **sujets dont on parlera devant la machine à café** et **un peu de culture générale**. Elle est hébergée gratuitement sur GitHub Pages et n'a pas de serveur à payer.
 

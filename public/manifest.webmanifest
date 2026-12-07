@@ -1,6 +1,6 @@
 {
-  "name": "Infos quotidiennes",
-  "short_name": "Infos",
+  "name": "Percolateur",
+  "short_name": "Percolateur",
   "description": "L'essentiel de l'actualité, les sujets de la machine à café et un peu de culture générale.",
   "lang": "fr",
   "start_url": "./",

@@ -80,7 +80,7 @@ main { max-width: 760px; margin: 0 auto; padding: 16px 16px 32px; outline: none;
 .coffee h3 a:hover { text-decoration: underline; }
 .coffee p { grid-column: 2 / 4; margin: 2px 0 0; color: var(--muted); font-size: .92rem; }
 .coffee .also { grid-column: 2 / 4; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
-.chip-link { font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); text-decoration: none; color: var(--muted); }
+.chip-link { white-space: nowrap; display: inline-block; font-size: .78rem; padding: 2px 8px; border-radius: 999px; background: var(--surface-2); text-decoration: none; color: var(--muted); }
 .chip-link:hover { color: var(--ink); }
 .hot { font-size: .72rem; font-weight: 700; color: var(--accent); white-space: nowrap; }
 

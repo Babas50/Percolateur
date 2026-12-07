@@ -12,7 +12,7 @@ const KEEP_DAYS = 90; // historique conservé pour le suivi des sujets
 const PER_CATEGORY = 30;
 const MAX_AGE_H = 36; // âge max d'un article dans l'édition du jour
 const EXCERPT_LEN = 220; // extrait court uniquement (droit des sources)
-const UA = "Mozilla/5.0 (compatible; InfosQuotidiennes/1.0; +https://github.com)";
+const UA = "Mozilla/5.0 (compatible; Percolateur/1.0; +https://github.com)";
 
 const todayParis = () =>
   new Intl.DateTimeFormat("fr-CA", { timeZone: "Europe/Paris", year: "numeric", month: "2-digit", day: "2-digit" }).format(new Date());

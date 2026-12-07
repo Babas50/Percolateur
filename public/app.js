@@ -1,4 +1,4 @@
-// Infos quotidiennes : application cliente (aucune dépendance, aucune donnée envoyée à un serveur)
+// Percolateur : application cliente (aucune dépendance, aucune donnée envoyée à un serveur)
 const STORE_KEY = "iq:v1";
 const HISTORY_DAYS = 30;
 const $ = (s, el = document) => el.querySelector(s);
@@ -277,7 +277,7 @@ app.addEventListener("click", (e) => {
   if (b.dataset.editcat) { const c = state.customCats.find((x) => x.id === b.dataset.editcat); const f = $("#cat-form").elements; f.cid.value = c.id; f.emoji.value = c.emoji || ""; f.label.value = c.label; f.kw.value = c.keywords.join(", "); f.label.focus(); return; }
   if (b.id === "export") {
     const blob = new Blob([JSON.stringify({ app: "infos-quotidiennes", version: 1, exportedAt: new Date().toISOString(), ...state }, null, 2)], { type: "application/json" });
-    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `infos-quotidiennes-${new Date().toISOString().slice(0, 10)}.json` });
+    const a = Object.assign(document.createElement("a"), { href: URL.createObjectURL(blob), download: `percolateur-${new Date().toISOString().slice(0, 10)}.json` });
     a.click(); URL.revokeObjectURL(a.href); return;
   }
   if (b.id === "reset") { if (confirm("Effacer épingles, suivis et catégories de ce navigateur ?")) { state = { ...defaults }; save(); render(); } return; }
