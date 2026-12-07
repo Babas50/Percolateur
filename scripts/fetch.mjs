@@ -167,6 +167,7 @@ async function initGemini(key) {
   const API = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
   const headers = { "x-goog-api-key": key, "content-type": "application/json" };
   let model = process.env.GEMINI_MODEL;
+  let candidates = model ? [model] : [];
   if (!model) {
     // choix automatique : le Flash-Lite stable le plus récent, sinon le Flash stable le plus récent
     const r = await fetch(`${API}/models?pageSize=200`, { headers });
@@ -174,7 +175,11 @@ async function initGemini(key) {
     const names = (await r.json()).models.filter((m) => m.supportedGenerationMethods?.includes("generateContent")).map((m) => m.name.replace(/^models\//, ""));
     const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
     const pick = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a))[0];
-    model = pick(/^gemini-[\d.]+-flash-lite$/) || pick(/^gemini-[\d.]+-flash$/) || pick(/^gemini-[\d.]+-flash-lite/) || pick(/^gemini-[\d.]+-flash/);
+    // candidats par ordre de préférence : Flash-Lite stables (récent d'abord), puis Flash stables
+    const sorted = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a));
+    candidates = [...new Set([...sorted(/^gemini-[\d.]+-flash-lite$/), ...sorted(/^gemini-[\d.]+-flash$/)])].slice(0, 4);
+    if (!candidates.length) candidates = [pick(/^gemini-[\d.]+-flash-lite/) || pick(/^gemini-[\d.]+-flash/)].filter(Boolean);
+    model = candidates[0];
     if (!model) throw new Error("aucun modèle Gemini Flash disponible pour cette clé");
   }
   const minGap = 60000 / +(process.env.GEMINI_RPM || 8); // rythme sous la limite de requêtes par minute
@@ -184,11 +189,11 @@ async function initGemini(key) {
     name: "Gemini", model, used: 0, inTok: 0, outTok: 0, exhausted: false, concurrency: 1,
     async generate(system, user) {
       if (self.exhausted) return null;
-      for (let attempt = 0; attempt < 3; attempt++) {
+      for (let attempt = 0; attempt < 3 + candidates.length; attempt++) {
         const wait = last + minGap - Date.now();
         if (wait > 0) await sleep(wait);
         last = Date.now();
-        const r = await fetch(`${API}/models/${model}:generateContent`, {
+        const r = await fetch(`${API}/models/${self.model}:generateContent`, {
           method: "POST", headers,
           body: JSON.stringify({
             systemInstruction: { parts: [{ text: system }] },
@@ -201,7 +206,12 @@ async function initGemini(key) {
           const body = await r.text();
           self.throttled = (self.throttled || 0) + 1;
           if (self.throttled <= 3) console.warn(`Gemini HTTP ${r.status} : ${body.replace(/\s+/g, " ").slice(0, 300)}`);
-          if (/per ?day|PerDay|daily/i.test(body)) { self.exhausted = true; console.warn("Gemini : quota quotidien atteint, les sujets restants gardent le chapô de l'éditeur."); return null; }
+          const next = candidates[candidates.indexOf(self.model) + 1];
+          if (/per ?day|PerDay|daily/i.test(body) || r.status === 503) {
+            // modèle saturé ou quota du jour atteint pour ce modèle : on passe au suivant s'il y en a un
+            if (next) { console.warn(`Gemini : bascule de ${self.model} vers ${next}.`); self.model = next; continue; }
+            if (r.status !== 503) { self.exhausted = true; console.warn("Gemini : quota quotidien atteint, les sujets restants gardent le chapô de l'éditeur."); return null; }
+          }
           const delay = Math.min(30, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 20])[1]));
           await sleep(delay * 1000 + 1000);
           continue;
@@ -461,7 +471,7 @@ async function main() {
   }
   await writeFile(path.join(DATA, "index.json"), JSON.stringify({ days, updatedAt: edition.generatedAt }));
   const aiCount = stories.filter((s) => s.summary.ai).length;
-  console.log(`Édition ${date} : ${all.length} articles, ${stories.length} sujets (${aiCount} résumés IA dont ${llm?.used ?? 0} nouveaux, ${todo.length - batch.length} reportés par le plafond ; ${usage.count}/${MAX_PER_DAY} aujourd'hui), culture : ${cult.featured ? "ok" : "absente"}.`);
+  console.log(`Édition ${date} : ${all.length} articles, ${stories.length} sujets (${aiCount} résumés IA dont ${llm?.used ?? 0} nouveaux, ${todo.length - (llm?.used ?? 0)} en attente ; ${usage.count}/${MAX_PER_DAY} aujourd'hui), culture : ${cult.featured ? "ok" : "absente"}.`);
   if (llm) {
     console.log(`Consommation ${llm.name} (${llm.model}) : ${llm.inTok} jetons en entrée, ${llm.outTok} en sortie.`);
     if (llm.used === 0 && batch.length) console.error("Aucune fiche n'a pu être produite : vérifiez la clé API et son quota.");
