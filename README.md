@@ -16,11 +16,12 @@ Une application Web installable (PWA) pour lire chaque matin **l'essentiel de l'
 
 | Rubrique | Ce qu'elle fait |
 |---|---|
-| **Aujourd'hui** | « Devant la machine à café » : les 6 sujets repris par plusieurs rédactions. Fil du jour par catégorie, recherche, compteur des nouveautés depuis la dernière visite. |
-| **Épingles** 📌 | Garder un article au-delà de la journée et y ajouter une note perso. |
-| **Suivis** 🔭 | Suivre un sujet dans le temps à partir de mots-clés : histogramme sur 30 jours, frise chronologique, badge des nouveaux articles. Le bouton 🔭 d'un article propose des mots-clés tout prêts. |
-| **Culture** 🎓 | Article du jour, éphéméride « un 7 décembre… » et les pages les plus lues sur Wikipédia. |
-| **Réglages** ⚙️ | Catégories perso par mots-clés (ex. `climat, GIEC, -football`), choix des rubriques affichées, thème clair/sombre/auto, export et import des données, installation. |
+| **Aujourd'hui** | « Devant la machine à café » : les 6 sujets traités par plusieurs rédactions. Puis tous les sujets du jour par catégorie, avec recherche. Les articles qui parlent du même sujet sont regroupés en **une seule fiche**. |
+| **Fiche de lecture** | Un titre, un chapô, **4 à 6 points clés** et un paragraphe « Pour comprendre », lisibles directement dans l'appli (et hors ligne). Les sources sont citées en bas, avec un lien discret. |
+| **Épingles** 📌 | Garder une fiche au-delà de la journée et y ajouter une note perso. La fiche épinglée reste lisible même quand l'édition a changé. |
+| **Suivis** 🔭 | Suivre un sujet dans le temps à partir de mots-clés : histogramme sur 30 jours, frise chronologique des fiches, badge des nouveautés. |
+| **Culture** 🎓 | Article du jour (ou Article de qualité) avec ses points clés, éphéméride détaillée, pages les plus lues de Wikipédia : tout se lit dans l'appli. |
+| **Réglages** ⚙️ | Catégories perso par mots-clés (ex. `climat, GIEC, -football`), choix des rubriques, thème clair/sombre/auto, export et import. |
 
 D'autres choses marchent sans réglage : la lecture hors ligne de la dernière édition (service worker), l'installation sur l'écran d'accueil (Android, iOS, ordinateur) et le respect du mode sombre du système.
 
@@ -34,7 +35,7 @@ GitHub Actions (3 fois par jour)          GitHub Pages
 │ scripts/fetch.mjs            │  JSON   │ public/ (PWA statique)   │
 │  • flux RSS (sources.json)   │ ──────► │  • data/latest.json      │
 │  • Wikipédia (culture)       │         │  • data/archive/*.json   │
-│  • résumé Claude (optionnel) │         │  • épingles, suivis :    │
+│  • fiches Claude (optionnel) │         │  • épingles, suivis :    │
 └──────────────────────────────┘         │    stockés dans le       │
                                          │    navigateur            │
                                          └──────────────────────────┘
@@ -52,9 +53,22 @@ GitHub Actions (3 fois par jour)          GitHub Pages
 
 Les éditions sont ensuite produites automatiquement vers 5h15, 12h et 18h, heure de Paris en hiver (une heure plus tard en été).
 
-### Résumé « En 30 secondes » (optionnel)
+### Fiches résumées par Claude (recommandé)
 
-L'appli fonctionne sans. Pour l'activer, ajoutez une clé de l'API Claude dans **Settings → Secrets and variables → Actions → New repository secret**, nom `ANTHROPIC_API_KEY`. La clé n'est utilisée que par la GitHub Action, jamais dans le navigateur. Le modèle par défaut est `claude-opus-5-5` ; vous pouvez en changer avec une variable de dépôt `CLAUDE_MODEL` (ex. `claude-haiku-5-5` pour réduire le coût).
+Sans clé, l'appli affiche seulement le chapô (2 ou 3 lignes) fourni par chaque journal. Avec une clé de l'API Claude, la collecte lit le texte des articles et rédige pour chaque sujet une fiche reformulée : chapô, points clés, contexte. La culture générale gagne aussi ses points clés.
+
+1. Créez un compte sur la console Claude : https://platform.claude.com (distinct d'un abonnement claude.ai).
+2. **Billing** : ajoutez quelques dollars de crédit. Dans **Limits**, vous pouvez fixer un plafond mensuel.
+3. **API keys → Create key**, nommez-la `percolateur` et copiez-la (elle ne s'affiche qu'une fois).
+4. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**, nom `ANTHROPIC_API_KEY`, collez la clé.
+
+La clé n'est utilisée que par la GitHub Action, jamais dans le navigateur.
+
+**Coût** : modèle par défaut `claude-haiku-5-5`, le plus économique. Chaque fiche n'est rédigée qu'une fois (cache), avec un plafond de 60 nouvelles fiches par passage. Estimation : quelques euros par mois au maximum. Réglages possibles dans **Settings → Secrets and variables → Actions → Variables** :
+- `CLAUDE_MODEL` : autre modèle (ex. `claude-sonnet-5-5`, plus soigné mais environ 20 fois plus cher) ;
+- `MAX_SUMMARIES` : nombre maximal de nouvelles fiches par passage.
+
+La consommation de chaque passage est affichée dans le journal de l'Action.
 
 ## Personnaliser les sources
 
@@ -64,7 +78,10 @@ Sources par défaut : Le Monde et franceinfo (flux RSS publics), Wikipédia en f
 
 ## Respect des droits
 
-L'application n'affiche que **le titre, le lien et un court extrait** (220 caractères au plus) fournis par les flux RSS publics des éditeurs. Chaque article se lit sur le site de sa source. Les vignettes sont affichées depuis le site de l'éditeur, sans copie. Les textes de Wikipédia sont sous licence CC BY-SA 4.0 et crédités.
+- Les fiches sont des **résumés reformulés** : le modèle a pour consigne de ne recopier aucune phrase et de ne rien ajouter aux articles. Le texte intégral des articles sert uniquement d'entrée au résumé ; il n'est ni enregistré ni publié.
+- Chaque fiche cite ses sources avec un lien vers l'article d'origine.
+- Sans clé API, seuls les titres et chapôs fournis par les flux RSS publics sont affichés.
+- Les textes de Wikipédia (licence CC BY-SA 4.0) sont affichés ou résumés avec attribution et lien vers l'article.
 
 ## Développement local
 

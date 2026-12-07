@@ -38,6 +38,7 @@ jobs:
         env:
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+          MAX_SUMMARIES: ${{ vars.MAX_SUMMARIES }}
         run: node scripts/fetch.mjs
 
       - name: Enregistrer les données dans le dépôt
