@@ -15,4 +15,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - run: node scripts/check-feeds.mjs ${{ inputs.urls }}
+      - env:
+          URLS: ${{ inputs.urls }}
+        run: |
+          read -r -a LIST <<< "$URLS"
+          node scripts/check-feeds.mjs "${LIST[@]}"
