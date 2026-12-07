@@ -195,12 +195,14 @@ async function initGemini(key) {
             contents: [{ role: "user", parts: [{ text: user }] }],
             generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 4096, temperature: 0.3 },
           }),
-          signal: AbortSignal.timeout(90000),
+          signal: AbortSignal.timeout(60000),
         });
         if (r.status === 429 || r.status === 503) {
           const body = await r.text();
+          self.throttled = (self.throttled || 0) + 1;
+          if (self.throttled <= 3) console.warn(`Gemini HTTP ${r.status} : ${body.replace(/\s+/g, " ").slice(0, 300)}`);
           if (/per ?day|PerDay|daily/i.test(body)) { self.exhausted = true; console.warn("Gemini : quota quotidien atteint, les sujets restants gardent le chapô de l'éditeur."); return null; }
-          const delay = Math.min(60, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 20])[1]));
+          const delay = Math.min(30, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 20])[1]));
           await sleep(delay * 1000 + 1000);
           continue;
         }
@@ -394,19 +396,24 @@ async function main() {
   let usage = { date, count: 0 };
   try { const u = JSON.parse(await readFile(USAGE_FILE, "utf8")); if (u.date === date) usage = u; } catch {}
   const batch = todo.slice(0, Math.max(0, Math.min(MAX_SUMMARIES, MAX_PER_DAY - usage.count)));
-  let failures = 0;
+  let failures = 0, streak = 0, done = 0;
+  const deadline = Date.now() + +(process.env.LLM_BUDGET_MIN || 12) * 60000; // durée maximale consacrée aux fiches
+  const t0 = Date.now();
   await pool(batch, llm?.concurrency || 1, async (s) => {
     if (llm?.exhausted) return;
+    if (Date.now() > deadline) { if (!llm.timeout) console.warn("Temps alloué aux fiches écoulé : la suite à la prochaine édition."); llm.timeout = true; return; }
     try {
       const texts = await Promise.all(s.sources.slice(0, 3).map((x) => articleText(x.link)));
       const sum = await summarize(s, texts);
       if (sum) {
-        s.summary = sum;
+        s.summary = sum; streak = 0; done++;
         for (const src of s.sources) cache[idOf(src.link)] = { at: now, summary: sum };
-      }
+        if (done % 10 === 0) console.log(`  ${done} fiches rédigées (${Math.round((Date.now() - t0) / 1000)} s)`);
+      } else if (++streak >= 3 && llm) { llm.exhausted = true; console.warn("3 échecs d'affilée : arrêt des fiches pour cette édition."); }
     } catch (e) {
       failures++;
       if (failures <= 3) console.warn("Résumé impossible :", e.message);
+      if (++streak >= 3 && llm) { llm.exhausted = true; console.warn("3 échecs d'affilée : arrêt des fiches pour cette édition."); }
     }
   });
   if (llm) { usage.count += llm.used; await mkdir(path.dirname(USAGE_FILE), { recursive: true }); await writeFile(USAGE_FILE, JSON.stringify(usage)); }
