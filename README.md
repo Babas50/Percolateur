@@ -78,7 +78,7 @@ Modèle par défaut `claude-haiku-5-5` (variable `CLAUDE_MODEL` pour en changer)
 
 #### Garde-fous
 
-Chaque fiche n'est rédigée qu'une fois (cache de 4 jours). Au plus 60 nouvelles fiches par édition (`MAX_SUMMARIES`) et 150 par jour (`MAX_SUMMARIES_PER_DAY`). La consommation de chaque passage est affichée dans le journal de l'Action.
+Chaque fiche n'est rédigée qu'une fois (cache de 4 jours). Au plus 60 nouvelles fiches et 25 minutes de rédaction par édition (`MAX_SUMMARIES`, `LLM_BUDGET_MIN`), 150 fiches par jour (`MAX_SUMMARIES_PER_DAY`). Si un modèle Gemini est saturé, la collecte bascule sur un autre. La consommation de chaque passage est affichée dans le journal de l'Action.
 
 ## Rubriques, priorités et sources
 

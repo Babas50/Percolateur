@@ -410,7 +410,7 @@ async function main() {
   try { const u = JSON.parse(await readFile(USAGE_FILE, "utf8")); if (u.date === date) usage = u; } catch {}
   const batch = todo.slice(0, Math.max(0, Math.min(MAX_SUMMARIES, MAX_PER_DAY - usage.count)));
   let failures = 0, streak = 0, done = 0;
-  const deadline = Date.now() + +(process.env.LLM_BUDGET_MIN || 12) * 60000; // durée maximale consacrée aux fiches
+  const deadline = Date.now() + +(process.env.LLM_BUDGET_MIN || 25) * 60000; // durée maximale consacrée aux fiches
   const t0 = Date.now();
   await pool(batch, llm?.concurrency || 1, async (s) => {
     if (llm?.exhausted) return;
