@@ -177,19 +177,20 @@ async function initGemini(key) {
     const pick = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a))[0];
     // candidats par ordre de préférence : Flash-Lite stables (récent d'abord), puis Flash stables
     const sorted = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a));
-    candidates = [...new Set([...sorted(/^gemini-[\d.]+-flash-lite$/), ...sorted(/^gemini-[\d.]+-flash$/)])].slice(0, 4);
+    candidates = [...new Set([...sorted(/^gemini-[\d.]+-flash-lite$/), ...sorted(/^gemini-[\d.]+-flash$/)])].slice(0, 6);
     if (!candidates.length) candidates = [pick(/^gemini-[\d.]+-flash-lite/) || pick(/^gemini-[\d.]+-flash/)].filter(Boolean);
     model = candidates[0];
     if (!model) throw new Error("aucun modèle Gemini Flash disponible pour cette clé");
   }
   const minGap = 60000 / +(process.env.GEMINI_RPM || 8); // rythme sous la limite de requêtes par minute
   let last = 0;
+  const dead = new Set(), busy = new Set();
   const schema = { type: "OBJECT", properties: { titre: { type: "STRING" }, chapo: { type: "STRING" }, points: { type: "ARRAY", items: { type: "STRING" } }, contexte: { type: "STRING" } }, required: ["titre", "chapo", "points", "contexte"] };
   const self = {
     name: "Gemini", model, used: 0, inTok: 0, outTok: 0, exhausted: false, concurrency: 1,
     async generate(system, user) {
       if (self.exhausted) return null;
-      for (let attempt = 0; attempt < 3 + candidates.length; attempt++) {
+      for (let attempt = 0; attempt < 10; attempt++) {
         const wait = last + minGap - Date.now();
         if (wait > 0) await sleep(wait);
         last = Date.now();
@@ -201,28 +202,30 @@ async function initGemini(key) {
             generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 4096, temperature: 0.3 },
           }),
           signal: AbortSignal.timeout(60000),
-        });
-        if (r.status === 429 || r.status === 503) {
-          const body = await r.text();
-          self.throttled = (self.throttled || 0) + 1;
-          if (self.throttled <= 3) console.warn(`Gemini HTTP ${r.status} : ${body.replace(/\s+/g, " ").slice(0, 300)}`);
-          const next = candidates[candidates.indexOf(self.model) + 1];
-          if (/per ?day|PerDay|daily/i.test(body) || r.status === 503) {
-            // modèle saturé ou quota du jour atteint pour ce modèle : on passe au suivant s'il y en a un
-            if (next) { console.warn(`Gemini : bascule de ${self.model} vers ${next}.`); self.model = next; continue; }
-            if (r.status !== 503) { self.exhausted = true; console.warn("Gemini : quota quotidien atteint, les sujets restants gardent le chapô de l'éditeur."); return null; }
-          }
-          const delay = Math.min(30, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 20])[1]));
-          await sleep(delay * 1000 + 1000);
+        }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
+        if (r.ok) {
+          const j = await r.json();
+          self.used++;
+          self.inTok += j.usageMetadata?.promptTokenCount || 0;
+          self.outTok += j.usageMetadata?.candidatesTokenCount || 0;
+          const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+          try { return JSON.parse(text); } catch { return null; }
+        }
+        const body = await r.text();
+        self.errors = (self.errors || 0) + 1;
+        if (self.errors <= 4) console.warn(`Gemini ${self.model} HTTP ${r.status} : ${body.replace(/\s+/g, " ").slice(0, 200)}`);
+        const daily = r.status === 429 && /per ?day|PerDay|daily/i.test(body);
+        if (r.status === 429 && !daily) { // limite par minute : on patiente
+          await sleep(Math.min(30, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 15])[1])) * 1000 + 1000);
           continue;
         }
-        if (!r.ok) throw new Error(`Gemini HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
-        const j = await r.json();
-        self.used++;
-        self.inTok += j.usageMetadata?.promptTokenCount || 0;
-        self.outTok += j.usageMetadata?.candidatesTokenCount || 0;
-        const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
-        try { return JSON.parse(text); } catch { return null; }
+        if (r.status === 404 || r.status === 400 || r.status === 403 || daily) dead.add(self.model); // modèle indisponible pour cette clé, ou quota du jour atteint
+        else busy.add(self.model); // 5xx, saturation passagère
+        const alive = candidates.filter((m) => !dead.has(m));
+        if (!alive.length) { self.exhausted = true; console.warn("Gemini : plus aucun modèle utilisable (quota du jour atteint ?), les sujets restants gardent le chapô de l'éditeur."); return null; }
+        let next = alive.find((m) => !busy.has(m));
+        if (!next) { busy.clear(); await sleep(20000); next = alive[0]; }
+        if (next !== self.model) { console.warn(`Gemini : bascule de ${self.model} vers ${next}.`); self.model = next; }
       }
       return null;
     },
