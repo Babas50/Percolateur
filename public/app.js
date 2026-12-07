@@ -100,9 +100,9 @@ const srcNames = (s) => [...new Set((s.sources || []).map((x) => x.name))].join(
 function cardHTML(s, { showCat = true, note = false } = {}) {
   const pinned = isPinned(s.id);
   const pin = state.pins.find((p) => p.id === s.id);
-  return `<article class="card item ${s.image ? "has-img" : ""} ${isRead(s.id) ? "is-read" : ""}" data-id="${esc(s.id)}">
-    ${s.image ? `<img src="${esc(safeUrl(s.image))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
+  return `<article class="card item ${isRead(s.id) ? "is-read" : ""}" data-id="${esc(s.id)}">
     <a class="item-body" href="#/lire/${esc(s.id)}">
+      ${s.image ? `<img class="thumb" src="${esc(safeUrl(s.image))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
       <h3>${esc(s.title)}</h3>
       <div class="meta">${isPrio(s) ? `<span class="prio">★ Priorité</span>` : ""}${showCat && catLabel(s.cat) ? `<span class="tagc">${esc(catLabel(s.cat))}</span>` : ""}<span>${esc(srcNames(s))}</span>${s.ts ? `<span>${fmtWhen(s.ts)}</span>` : ""}${s.points?.length ? `<span class="pts">${s.points.length} points clés</span>` : ""}</div>
       ${s.chapo ? `<p>${esc(s.chapo)}</p>` : ""}
