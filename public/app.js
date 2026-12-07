@@ -186,7 +186,7 @@ const views = {
     return `
       ${f ? `<section class="section card feat">${f.image ? `<img src="${esc(safeUrl(f.image))}" alt="" loading="lazy">` : ""}<div class="body">
         <div class="kicker">${esc(f.label || "Article du jour")}</div><h3>${esc(f.title)}</h3>
-        <p>${esc(f.extract)}</p>
+        ${f.extract.split("\n").filter(Boolean).map((para) => `<p>${esc(para)}</p>`).join("")}
         ${f.points?.length ? `<h4 class="reader-h">À retenir</h4><ul class="keypoints">${f.points.map((p) => `<li>${esc(p)}</li>`).join("")}</ul>` : ""}
         ${f.fun ? `<p class="fun">💡 ${esc(f.fun)}</p>` : ""}
         <div class="muted small">Source : <a href="${esc(safeUrl(f.link))}" target="_blank" rel="noopener">Wikipédia, « ${esc(f.title)} »</a>${f.ai ? ", points clés résumés automatiquement" : ""}.</div>

@@ -214,9 +214,12 @@ async function culture(dateStr) {
       label = "Article de qualité du jour";
     }
     const s = await wikiSummary(title);
+    const plain = await wikiPlain(title).catch(() => "");
+    // texte de présentation plus complet (introduction de l'article, CC BY-SA)
+    const intro = plain.split(/\n==/)[0].trim();
+    if (intro.length > s.extract.length) s.extract = clip(intro.replace(/\n+/g, "\n"), 1800);
     out.featured = { ...s, label, points: [] };
     if (claude) {
-      const plain = await wikiPlain(title);
       if (plain) {
         const r = await claude.client.messages.parse({
           model: MODEL, max_tokens: 3000, output_config: { effort: "low", format: claude.format },
@@ -236,8 +239,18 @@ async function culture(dateStr) {
   }
   const sorted = events.slice().sort((a, b) => b.year - a.year);
   const step = Math.max(1, Math.floor(sorted.length / 5));
+  // page liée la plus pertinente : celle dont le titre partage le plus de mots avec l'événement
+  const bestPage = (e) => {
+    const txt = norm(e.text);
+    const proper = new Set((e.text.match(/\b\p{Lu}[\p{L}'-]+/gu) || []).map((w) => norm(w)));
+    const score = (pg) => {
+      const toks = [...tokens(norm(pg.normalizedtitle || pg.titles?.normalized || pg.title || ""))].filter((w) => txt.includes(w));
+      return toks.filter((w) => [...proper].some((p) => p.includes(w))).length * 100 + toks.length * 10 + (pg.extract || "").length / 1000;
+    };
+    return (e.pages || []).slice().sort((a, b) => score(b) - score(a))[0];
+  };
   out.onThisDay = sorted.filter((_, i) => i % step === 0).slice(0, 5).map((e) => {
-    const p = e.pages?.[0];
+    const p = bestPage(e);
     return { year: e.year, text: e.text, about: p ? (p.normalizedtitle || p.titles?.normalized || p.title) : "", detail: clip(p?.extract || "", 900), link: p?.content_urls?.desktop?.page || "" };
   });
 
