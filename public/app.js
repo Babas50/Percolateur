@@ -143,7 +143,7 @@ const views = {
     const c = edition?.culture;
     if (!c) return emptyData();
     return `
-      ${c.featured ? `<section class="section card feat">${c.featured.image ? `<img src="${esc(safeUrl(c.featured.image))}" alt="" loading="lazy">` : ""}<div class="body"><div class="kicker">Article du jour</div><h3>${esc(c.featured.title)}</h3><p>${esc(c.featured.extract)}</p><a class="btn" href="${esc(safeUrl(c.featured.link))}" target="_blank" rel="noopener">Lire sur Wikipédia ↗</a></div></section>` : ""}
+      ${c.featured ? `<section class="section card feat">${c.featured.image ? `<img src="${esc(safeUrl(c.featured.image))}" alt="" loading="lazy">` : ""}<div class="body"><div class="kicker">${esc(c.featured.label || "Article du jour")}</div><h3>${esc(c.featured.title)}</h3><p>${esc(c.featured.extract)}</p><a class="btn" href="${esc(safeUrl(c.featured.link))}" target="_blank" rel="noopener">Lire sur Wikipédia ↗</a></div></section>` : ""}
       ${c.onThisDay?.length ? `<section class="section"><div class="section-head"><div><div class="kicker">Éphéméride</div><h2>Un ${esc(fmtDay(edition.date).split(" ").slice(1).join(" "))}…</h2></div></div>
         <div class="card"><ul class="ephem">${c.onThisDay.map((e) => `<li><b>${esc(e.year)}</b><span>${esc(e.text)}${e.link ? ` <a class="chip-link" href="${esc(safeUrl(e.link))}" target="_blank" rel="noopener">en savoir plus ↗</a>` : ""}</span></li>`).join("")}</ul></div></section>` : ""}
       ${c.mostRead?.length ? `<section class="section"><div class="section-head"><div><div class="kicker">Curiosité</div><h2>Les plus lus hier sur Wikipédia</h2></div></div>

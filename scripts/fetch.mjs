@@ -128,6 +128,19 @@ async function culture(dateStr) {
   } catch (e) {
     console.warn("Wikipédia featured :", e.message);
   }
+  if (!out.featured) {
+    // Wikipédia FR ne publie pas d'« article du jour » dans ce flux : on choisit chaque jour un « Article de qualité »
+    try {
+      const api = "https://fr.wikipedia.org/w/api.php?action=query&format=json&list=categorymembers&cmnamespace=0&cmlimit=500&cmtitle=" + encodeURIComponent("Catégorie:Article de qualité");
+      const list = (await get(api, "json")).query.categorymembers;
+      const seed = [...dateStr].reduce((h, c) => (h * 31 + c.charCodeAt(0)) >>> 0, 7);
+      const title = list[seed % list.length].title;
+      const s = await get(`https://fr.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title.replace(/ /g, "_"))}`, "json");
+      out.featured = { title: s.title, extract: clip(s.extract || "", 600), link: s.content_urls?.desktop?.page, image: s.thumbnail?.source || "", label: "Article de qualité du jour" };
+    } catch (e) {
+      console.warn("Wikipédia article de qualité :", e.message);
+    }
+  }
   if (!out.onThisDay.length) {
     try {
       const o = await get(`https://api.wikimedia.org/feed/v1/wikipedia/fr/onthisday/selected/${m}/${d}`, "json");
