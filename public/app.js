@@ -5,7 +5,7 @@ const $ = (s, el = document) => el.querySelector(s);
 const app = $("#app");
 
 // ---------- état local ----------
-const defaults = { pins: [], topics: [], customCats: [], hiddenCats: [], theme: "auto", lastVisit: 0, read: [] };
+const defaults = { pins: [], topics: [], customCats: [], hiddenCats: [], theme: "auto", lastVisit: 0, read: [], prio: {}, limitAll: 40, limitCat: 10 };
 let state = load();
 function load() {
   try { return { ...defaults, ...JSON.parse(localStorage.getItem(STORE_KEY) || "{}") }; } catch { return { ...defaults }; }
@@ -29,7 +29,7 @@ const storyText = (s) => `${s.title} ${s.chapo || ""} ${(s.points || []).join(" 
 function matcher(keywords) {
   const pos = [], neg = [];
   for (const k of keywords) (k.startsWith("-") ? neg : pos).push(norm(k.replace(/^-/, "")).trim());
-  const re = (k) => new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}`, "i");
+  const re = (k) => new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${k.length <= 3 ? "([^a-z0-9]|$)" : ""}`, "i");
   const P = pos.filter(Boolean).map(re), N = neg.filter(Boolean).map(re);
   return (s) => { const t = norm(storyText(s)); return P.some((r) => r.test(t)) && !N.some((r) => r.test(t)); };
 }
@@ -44,7 +44,7 @@ const catLabel = (id) => edition?.categories.find((c) => c.id === id)?.label || 
 // format unique côté client, quelle que soit l'origine (édition, archive, ancienne version)
 function toStory(x) {
   if (!x) return null;
-  if (x.summary) return { id: x.id, cat: x.cat, ts: x.ts, image: x.image || "", sources: x.sources, ...x.summary };
+  if (x.summary) return { id: x.id, cat: x.cat, cats: x.cats || [x.cat], ts: x.ts, image: x.image || "", sources: x.sources, ...x.summary };
   if (x.sources) return { points: [], context: "", ...x };
   // ancien format « article »
   return { id: x.id, cat: x.cat, ts: x.ts, image: x.image || "", title: x.title, chapo: x.excerpt || "", points: [], context: "", ai: false, sources: [{ name: x.source, title: x.title, link: x.link }], pinnedAt: x.pinnedAt, note: x.note };
@@ -67,10 +67,26 @@ async function loadArchives() {
     try { const a = await getJSON(`data/archive/${d}.json`); archives.set(d, (a.stories || a.items || []).map(toStory)); } catch { archives.set(d, []); }
   }));
 }
-const todayStories = () => (edition?.stories || []).filter((s) => !state.hiddenCats.includes(s.cat)).sort((a, b) => b.ts - a.ts);
+// priorités : mots-clés par rubrique (réglables), qui font remonter les sujets en tête
+const prioKeywords = (catId) => state.prio[catId] ?? edition?.categories.find((c) => c.id === catId)?.priority ?? [];
+const prioCache = new Map();
+function isPrio(s) {
+  return (s.cats || [s.cat]).some((c) => {
+    const kw = prioKeywords(c); if (!kw.length) return false;
+    const key = c + "|" + kw.join(",");
+    if (!prioCache.has(key)) prioCache.set(key, matcher(kw));
+    return prioCache.get(key)(s);
+  });
+}
+function score(s) {
+  const hours = (Date.now() - (s.ts || 0)) / 36e5;
+  return (isPrio(s) ? 1000 : 0) + Math.min(3, (s.sources?.length || 1) - 1) * 200 + ((s.cats || []).includes("une") ? 150 : 0) - hours * 8;
+}
+const byScore = (list) => list.slice().sort((a, b) => score(b) - score(a));
+const todayStories = () => byScore((edition?.stories || []).filter((s) => !(s.cats || [s.cat]).every((c) => state.hiddenCats.includes(c))));
 function categoryList() {
-  const base = (edition?.categories || []).filter((c) => !state.hiddenCats.includes(c.id)).map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, stories: c.stories.map((id) => edition.byId.get(id)).filter(Boolean) }));
-  const custom = state.customCats.map((c) => ({ id: "c:" + c.id, label: c.label, emoji: c.emoji || "🏷️", stories: (edition?.stories || []).filter(matcher(c.keywords)) }));
+  const base = (edition?.categories || []).filter((c) => !state.hiddenCats.includes(c.id)).map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, stories: byScore(c.stories.map((id) => edition.byId.get(id)).filter(Boolean)) }));
+  const custom = state.customCats.map((c) => ({ id: "c:" + c.id, label: c.label, emoji: c.emoji || "🏷️", stories: byScore((edition?.stories || []).filter(matcher(c.keywords))) }));
   return [...base, ...custom];
 }
 function findStory(id) {
@@ -88,7 +104,7 @@ function cardHTML(s, { showCat = true, note = false } = {}) {
     ${s.image ? `<img src="${esc(safeUrl(s.image))}" alt="" loading="lazy" referrerpolicy="no-referrer" onerror="this.remove()">` : ""}
     <a class="item-body" href="#/lire/${esc(s.id)}">
       <h3>${esc(s.title)}</h3>
-      <div class="meta">${showCat && catLabel(s.cat) ? `<span class="tagc">${esc(catLabel(s.cat))}</span>` : ""}<span>${esc(srcNames(s))}</span>${s.ts ? `<span>${fmtWhen(s.ts)}</span>` : ""}${s.points?.length ? `<span class="pts">${s.points.length} points clés</span>` : ""}</div>
+      <div class="meta">${isPrio(s) ? `<span class="prio">★ Priorité</span>` : ""}${showCat && catLabel(s.cat) ? `<span class="tagc">${esc(catLabel(s.cat))}</span>` : ""}<span>${esc(srcNames(s))}</span>${s.ts ? `<span>${fmtWhen(s.ts)}</span>` : ""}${s.points?.length ? `<span class="pts">${s.points.length} points clés</span>` : ""}</div>
       ${s.chapo ? `<p>${esc(s.chapo)}</p>` : ""}
     </a>
     <div class="actions">
@@ -101,13 +117,17 @@ function cardHTML(s, { showCat = true, note = false } = {}) {
 }
 
 // ---------- vues ----------
-let currentCat = "all", query = "";
+let currentCat = "all", query = "", shown = 0;
 const views = {
   jour() {
     if (!edition) return emptyData();
     const cats = categoryList();
     let list = currentCat === "all" ? todayStories() : cats.find((c) => c.id === currentCat)?.stories || [];
     if (query) { const q = norm(query); list = list.filter((s) => norm(storyText(s)).includes(q)); }
+    const step = currentCat === "all" ? state.limitAll : state.limitCat;
+    const limit = Math.max(step, shown);
+    const total = list.length;
+    list = list.slice(0, limit);
     const fresh = state.lastVisit ? todayStories().filter((s) => s.ts > state.lastVisit).length : 0;
     const coffee = (edition.coffee || []).map((id) => edition.byId.get(id)).filter(Boolean);
     return `
@@ -127,6 +147,7 @@ const views = {
           <button class="chip" data-go="#/reglages" title="Ajouter une catégorie">＋</button>
         </div>
         <div class="items">${list.length ? list.map((s) => cardHTML(s, { showCat: currentCat === "all" || currentCat.startsWith("c:") })).join("") : `<div class="card empty"><span class="big">🔍</span>Aucun sujet ${query ? "pour cette recherche" : "dans cette catégorie aujourd'hui"}.</div>`}</div>
+        ${total > list.length ? `<div class="more"><button class="btn" data-more="${step}">Voir plus (${total - list.length} autres sujets)</button></div>` : ""}
         ${edition.ai ? "" : `<p class="muted small">Résumés détaillés non activés : les textes affichés sont les chapôs fournis par les éditeurs.</p>`}
       </section>`;
   },
@@ -216,6 +237,14 @@ const views = {
           </form>
         </div>
       </section>
+      <section class="section"><div class="section-head"><div><div class="kicker">Ce qui m'intéresse</div><h2>Mes priorités</h2></div></div>
+        <form class="card form" id="prio-form">
+          <p class="muted small" style="margin:0">Les sujets qui contiennent ces mots-clés remontent en tête, avec une étoile ★. Séparez-les par des virgules.</p>
+          ${cats.filter((c) => c.id !== "une").map((c) => `<label>${esc(c.emoji || "")} ${esc(c.label)}<textarea name="p_${esc(c.id)}" rows="2">${esc(prioKeywords(c.id).join(", "))}</textarea></label>${state.prio[c.id] ? `<button type="button" class="btn ghost small" data-prioreset="${esc(c.id)}">Rétablir les priorités par défaut</button>` : ""}`).join("")}
+          <div class="row"><label style="flex:1">Sujets affichés dans « Tout »<input name="limitAll" type="number" min="5" max="500" value="${state.limitAll}"></label><label style="flex:1">Sujets par rubrique<input name="limitCat" type="number" min="3" max="200" value="${state.limitCat}"></label></div>
+          <div class="row"><button class="btn primary">Enregistrer</button></div>
+        </form>
+      </section>
       <section class="section"><div class="section-head"><div><div class="kicker">Sources</div><h2>Rubriques affichées</h2></div></div>
         <div class="card"><ul class="list">${cats.map((c) => `<li><label class="switch grow"><input type="checkbox" data-togglecat="${esc(c.id)}" ${state.hiddenCats.includes(c.id) ? "" : "checked"}> ${esc(c.emoji || "")} ${esc(c.label)}</label><span class="muted small">${c.stories.length} sujets</span></li>`).join("")}</ul></div>
         <p class="muted small">Les flux RSS se modifient dans le fichier <code>sources.json</code> du dépôt GitHub.</p>
@@ -229,7 +258,7 @@ const views = {
           <div class="row"><button class="btn" id="export">⬇️ Exporter</button><label class="btn">⬆️ Importer<input type="file" id="import" accept="application/json" hidden></label><button class="btn" id="install" hidden>📲 Installer l'application</button><button class="btn danger" id="reset">Tout effacer</button></div>
         </div>
       </section>
-      <p class="muted small">${edition?.ai ? `Fiches rédigées automatiquement (${esc(edition.ai.model)}) à partir des articles des éditeurs, toujours cités en bas de chaque fiche.` : "Résumés détaillés non activés : ajoutez une clé API Claude au dépôt (voir le README)."} ${edition ? `Édition générée le ${new Date(edition.generatedAt).toLocaleString("fr-FR")}.` : ""}</p>`;
+      <p class="muted small">${edition?.ai ? `Fiches rédigées automatiquement par ${esc(edition.ai.provider || "IA")} (${esc(edition.ai.model)}) à partir des articles des éditeurs, toujours cités en bas de chaque fiche.` : "Fiches détaillées non activées : ajoutez une clé API Gemini ou Claude au dépôt (voir le README)."} ${edition ? `Édition générée le ${new Date(edition.generatedAt).toLocaleString("fr-FR")}.` : ""}</p>`;
   },
 };
 
@@ -317,7 +346,9 @@ app.addEventListener("click", (e) => {
   const id = b.dataset.sid || b.closest("[data-id]")?.dataset.id;
   if (b.dataset.go) { location.hash = b.dataset.go; return; }
   if (b.hasAttribute("data-back")) { if (sessionStorage.navDepth === "1") history.back(); else location.hash = lastListHash; return; }
-  if (b.dataset.cat) { currentCat = b.dataset.cat; render(); return; }
+  if (b.dataset.cat) { currentCat = b.dataset.cat; shown = 0; render(); return; }
+  if (b.dataset.more) { const y = scrollY; shown = Math.max(shown, +b.dataset.more) + +b.dataset.more; render().then(() => scrollTo(0, y)); return; }
+  if (b.dataset.prioreset) { delete state.prio[b.dataset.prioreset]; save(); render(); toast("Priorités par défaut rétablies"); return; }
   if (b.dataset.act === "pin" && id) { togglePin(id); return; }
   if (b.dataset.act === "follow" && id) { const s = findStory(id); openTopicDialog({ name: s.title.slice(0, 60), keywords: suggestKeywords(s.title) }); return; }
   if (b.dataset.act === "note" && id) { openNoteDialog(state.pins.find((p) => p.id === id)); return; }
@@ -336,7 +367,7 @@ app.addEventListener("click", (e) => {
   if (b.id === "install" && deferredPrompt) { deferredPrompt.prompt(); deferredPrompt = null; b.hidden = true; }
 });
 app.addEventListener("input", (e) => {
-  if (e.target.id === "q") { query = e.target.value; const pos = e.target.selectionStart; render().then(() => { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }); }
+  if (e.target.id === "q") { query = e.target.value; shown = 0; const pos = e.target.selectionStart; render().then(() => { const q = $("#q"); if (q) { q.focus(); q.setSelectionRange(pos, pos); } }); }
 });
 app.addEventListener("change", async (e) => {
   const t = e.target;
@@ -359,6 +390,18 @@ app.addEventListener("submit", (e) => {
     const kws = parseKeywords(el.kw.value); if (!kws.length) return;
     state.topics.push({ id: uid(), name: el.name.value.trim(), keywords: kws, createdAt: Date.now(), lastSeen: 0 });
     save(); toast("Sujet suivi 🔭"); render();
+  }
+  if (f.id === "prio-form") {
+    e.preventDefault();
+    for (const c of edition?.categories || []) {
+      const field = el["p_" + c.id]; if (!field) continue;
+      const kw = parseKeywords(field.value);
+      const def = c.priority || [];
+      if (kw.join(",") === def.join(",")) delete state.prio[c.id]; else state.prio[c.id] = kw;
+    }
+    state.limitAll = Math.max(5, +el.limitAll.value || 40);
+    state.limitCat = Math.max(3, +el.limitCat.value || 10);
+    prioCache.clear(); save(); toast("Priorités enregistrées ★"); render();
   }
   if (f.id === "cat-form") {
     e.preventDefault();

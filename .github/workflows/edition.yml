@@ -2,9 +2,8 @@ name: Édition quotidienne
 
 on:
   schedule:
-    - cron: "15 4 * * *"   # ~5h15 (hiver) / 6h15 (été), heure de Paris
-    - cron: "0 11 * * *"   # mise à jour de la mi-journée
-    - cron: "0 17 * * *"   # mise à jour de fin de journée
+    # 6h, 12h et 18h à Paris : deux heures UTC par créneau (été / hiver), scripts/should-run.mjs garde la bonne
+    - cron: "0 4,5,10,11,16,17 * * *"
   workflow_dispatch:
   push:
     branches: [main]
@@ -21,6 +20,8 @@ concurrency:
 jobs:
   build:
     runs-on: ubuntu-latest
+    outputs:
+      run: ${{ steps.slot.outputs.run }}
     env:
       HAS_CLAUDE_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
@@ -30,18 +31,29 @@ jobs:
         with:
           node-version: 22
 
-      - name: Installer le SDK Claude (seulement si la clé est configurée)
-        if: env.HAS_CLAUDE_KEY == 'true'
+      - name: Vérifier le créneau horaire
+        id: slot
+        run: |
+          if [ "${{ github.event_name }}" = "schedule" ]; then node scripts/should-run.mjs | tee /dev/stderr | grep '^run=' >> "$GITHUB_OUTPUT"; else echo "run=true" >> "$GITHUB_OUTPUT"; fi
+
+      - name: Installer le SDK Claude (seulement si sa clé est configurée)
+        if: steps.slot.outputs.run == 'true' && env.HAS_CLAUDE_KEY == 'true'
         run: npm install --no-audit --no-fund
 
       - name: Collecter l'actualité
+        if: steps.slot.outputs.run == 'true'
         env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_MODEL: ${{ vars.GEMINI_MODEL }}
+          GEMINI_RPM: ${{ vars.GEMINI_RPM }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
           MAX_SUMMARIES: ${{ vars.MAX_SUMMARIES }}
+          MAX_SUMMARIES_PER_DAY: ${{ vars.MAX_SUMMARIES_PER_DAY }}
         run: node scripts/fetch.mjs
 
       - name: Enregistrer les données dans le dépôt
+        if: steps.slot.outputs.run == 'true'
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -49,12 +61,15 @@ jobs:
           if git diff --cached --quiet; then echo "Rien de nouveau"; else git commit -m "Édition du $(TZ=Europe/Paris date +%F) $(TZ=Europe/Paris date +%Hh%M)" && git pull --rebase && git push; fi
 
       - uses: actions/configure-pages@v5
+        if: steps.slot.outputs.run == 'true'
       - uses: actions/upload-pages-artifact@v3
+        if: steps.slot.outputs.run == 'true'
         with:
           path: public
 
   deploy:
     needs: build
+    if: needs.build.outputs.run == 'true'
     runs-on: ubuntu-latest
     environment:
       name: github-pages

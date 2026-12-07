@@ -12,12 +12,13 @@ const DATA = path.join(ROOT, "public", "data");
 const ARCHIVE = path.join(DATA, "archive");
 const CACHE_FILE = path.join(DATA, "cache", "summaries.json");
 const KEEP_DAYS = 90; // historique conservé pour le suivi des sujets
-const PER_CATEGORY = 30;
+const PER_CATEGORY = 80; // articles retenus par rubrique (les prioritaires d'abord)
 const MAX_AGE_H = 36; // âge max d'un article dans l'édition du jour
 const EXCERPT_LEN = 300; // chapô RSS conservé (repli sans IA)
 const ARTICLE_CHARS = 7000; // texte lu par article, envoyé au modèle
-const MAX_SUMMARIES = +(process.env.MAX_SUMMARIES || 60); // plafond de résumés NOUVEAUX par passage (maîtrise du coût)
-const MODEL = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
+const MAX_SUMMARIES = +(process.env.MAX_SUMMARIES || 60); // plafond de fiches NOUVELLES par passage (maîtrise du coût)
+const MAX_PER_DAY = +(process.env.MAX_SUMMARIES_PER_DAY || 150); // plafond de fiches nouvelles par jour
+const USAGE_FILE = path.join(DATA, "cache", "usage.json");
 const UA = "Mozilla/5.0 (compatible; Percolateur/1.0; +https://github.com)";
 
 const todayParis = () =>
@@ -79,12 +80,19 @@ function parseFeed(xml, source) {
     const image = attr(b, "media:content", "url") || attr(b, "media:thumbnail", "url") || attr(b, "enclosure", "url") || "";
     const ts = Date.parse(date) || Date.now();
     link = link.split("#")[0];
+    // Google Actualités : l'éditeur réel est dans <source>, le titre se termine par « - Éditeur »
+    const pub = stripTags(tag(b, "source"));
+    if (pub) {
+      const t = title.endsWith(" - " + pub) ? title.slice(0, -(pub.length + 3)) : title;
+      return { id: idOf(link), title: t, link, source: pub, excerpt: "", image, ts, viaGoogle: true };
+    }
     return { id: idOf(link), title, link, source, excerpt: clip(desc, EXCERPT_LEN), image, ts };
   }).filter((i) => i.title && /^https?:\/\//.test(i.link));
 }
 
 // ---------- texte d'un article (pour le résumé uniquement) ----------
 async function articleText(url) {
+  if (/^https:\/\/news\.google\./.test(url)) return ""; // liens de redirection : texte inaccessible
   try {
     const html = await get(url, "text", 15000);
     const body = (html.match(/<article\b[\s\S]*?<\/article>/i) || [html])[0]
@@ -102,6 +110,12 @@ async function articleText(url) {
 const norm = (s) => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
 const STOP = new Set("avec dans pour plus mais sans sous entre après avant contre selon depuis leur leurs elle elles nous vous ils sont était être avoir fait faire cette celui celle ceux comme tout tous toute toutes quand quoi dont donc encore aussi très bien même alors deux trois premier première nouvelle nouveau nouveaux nouvelles face vers chez lors fois ainsi mois jour jours année ans semaine direct vidéo video photos info infos voici pourquoi comment quel quelle quels quelles texte selon apres heures suivez".split(" ").map(norm));
 const tokens = (s) => new Set(norm(s).split(/[^a-z0-9]+/).filter((w) => w.length >= 4 && !STOP.has(w)));
+
+// mots-clés prioritaires : un mot court (IA, PS5…) doit être un mot entier
+function kwMatcher(keywords = []) {
+  const res = keywords.map((k) => norm(k).trim()).filter(Boolean).map((k) => new RegExp(`(^|[^a-z0-9])${k.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}${k.length <= 3 ? "([^a-z0-9]|$)" : ""}`));
+  return (text) => { const t = norm(text); return res.some((r) => r.test(t)); };
+}
 
 // regroupement glouton autour d'un titre « graine » (évite les chaînes A~B~C sans rapport)
 function clusterStories(items) {
@@ -126,6 +140,7 @@ function clusterStories(items) {
       id: lead.id,
       cat: cats.find((c) => c !== "une") || cats[0],
       cats,
+      prio: g.some((x) => x.prio),
       title: lead.title,
       ts: Math.max(...g.map((x) => x.ts)),
       image: g.find((x) => x.image)?.image || "",
@@ -134,26 +149,96 @@ function clusterStories(items) {
   });
 }
 
-// ---------- résumés IA ----------
-let claude = null;
-async function initClaude() {
-  if (!process.env.ANTHROPIC_API_KEY) return false;
-  try {
-    const [{ default: Anthropic }, { z }, { zodOutputFormat }] = await Promise.all([
-      import("@anthropic-ai/sdk"), import("zod"), import("@anthropic-ai/sdk/helpers/zod"),
-    ]);
-    const Summary = z.object({
-      titre: z.string(),
-      chapo: z.string(),
-      points: z.array(z.string()),
-      contexte: z.string(),
-    });
-    claude = { client: new Anthropic(), format: zodOutputFormat(Summary), used: 0, inTok: 0, outTok: 0 };
-    return true;
-  } catch (e) {
-    console.warn("SDK Claude indisponible :", e.message);
-    return false;
+// ---------- résumés IA : Gemini (GEMINI_API_KEY) ou Claude (ANTHROPIC_API_KEY) ----------
+// llm.generate(system, user) renvoie { titre, chapo, points, contexte } ou null.
+let llm = null;
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+
+async function initGemini(key) {
+  const API = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
+  const headers = { "x-goog-api-key": key, "content-type": "application/json" };
+  let model = process.env.GEMINI_MODEL;
+  if (!model) {
+    // choix automatique : le Flash-Lite stable le plus récent, sinon le Flash stable le plus récent
+    const r = await fetch(`${API}/models?pageSize=200`, { headers });
+    if (!r.ok) throw new Error(`liste des modèles : HTTP ${r.status} ${(await r.text()).slice(0, 200)}`);
+    const names = (await r.json()).models.filter((m) => m.supportedGenerationMethods?.includes("generateContent")).map((m) => m.name.replace(/^models\//, ""));
+    const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
+    const pick = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a))[0];
+    model = pick(/^gemini-[\d.]+-flash-lite$/) || pick(/^gemini-[\d.]+-flash$/) || pick(/^gemini-[\d.]+-flash-lite/) || pick(/^gemini-[\d.]+-flash/);
+    if (!model) throw new Error("aucun modèle Gemini Flash disponible pour cette clé");
   }
+  const minGap = 60000 / +(process.env.GEMINI_RPM || 8); // rythme sous la limite de requêtes par minute
+  let last = 0;
+  const schema = { type: "OBJECT", properties: { titre: { type: "STRING" }, chapo: { type: "STRING" }, points: { type: "ARRAY", items: { type: "STRING" } }, contexte: { type: "STRING" } }, required: ["titre", "chapo", "points", "contexte"] };
+  const self = {
+    name: "Gemini", model, used: 0, inTok: 0, outTok: 0, exhausted: false, concurrency: 1,
+    async generate(system, user) {
+      if (self.exhausted) return null;
+      for (let attempt = 0; attempt < 3; attempt++) {
+        const wait = last + minGap - Date.now();
+        if (wait > 0) await sleep(wait);
+        last = Date.now();
+        const r = await fetch(`${API}/models/${model}:generateContent`, {
+          method: "POST", headers,
+          body: JSON.stringify({
+            systemInstruction: { parts: [{ text: system }] },
+            contents: [{ role: "user", parts: [{ text: user }] }],
+            generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 4096, temperature: 0.3 },
+          }),
+          signal: AbortSignal.timeout(90000),
+        });
+        if (r.status === 429 || r.status === 503) {
+          const body = await r.text();
+          if (/per ?day|PerDay|daily/i.test(body)) { self.exhausted = true; console.warn("Gemini : quota quotidien atteint, les sujets restants gardent le chapô de l'éditeur."); return null; }
+          const delay = Math.min(60, parseFloat((body.match(/"retryDelay":\s*"([\d.]+)s"/) || [0, 20])[1]));
+          await sleep(delay * 1000 + 1000);
+          continue;
+        }
+        if (!r.ok) throw new Error(`Gemini HTTP ${r.status} ${(await r.text()).slice(0, 300)}`);
+        const j = await r.json();
+        self.used++;
+        self.inTok += j.usageMetadata?.promptTokenCount || 0;
+        self.outTok += j.usageMetadata?.candidatesTokenCount || 0;
+        const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
+        try { return JSON.parse(text); } catch { return null; }
+      }
+      return null;
+    },
+  };
+  return self;
+}
+
+async function initClaude() {
+  const [{ default: Anthropic }, { z }, { zodOutputFormat }] = await Promise.all([
+    import("@anthropic-ai/sdk"), import("zod"), import("@anthropic-ai/sdk/helpers/zod"),
+  ]);
+  const format = zodOutputFormat(z.object({ titre: z.string(), chapo: z.string(), points: z.array(z.string()), contexte: z.string() }));
+  const client = new Anthropic();
+  const model = process.env.CLAUDE_MODEL || "claude-haiku-5-5";
+  const self = {
+    name: "Claude", model, used: 0, inTok: 0, outTok: 0, exhausted: false, concurrency: 4,
+    async generate(system, user) {
+      const res = await client.messages.parse({ model, max_tokens: 4000, output_config: { effort: "low", format }, system, messages: [{ role: "user", content: user }] });
+      self.used++;
+      self.inTok += res.usage?.input_tokens || 0;
+      self.outTok += res.usage?.output_tokens || 0;
+      return res.stop_reason === "refusal" ? null : res.parsed_output;
+    },
+  };
+  return self;
+}
+
+async function initLLM() {
+  try {
+    if (process.env.GEMINI_API_KEY) llm = await initGemini(process.env.GEMINI_API_KEY);
+    else if (process.env.ANTHROPIC_API_KEY) llm = await initClaude();
+    if (llm) console.log(`Fiches rédigées par ${llm.name} (${llm.model}).`);
+  } catch (e) {
+    console.warn("IA indisponible :", e.message);
+    llm = null;
+  }
+  return !!llm;
 }
 const SYSTEM = `Tu rédiges les fiches d'une application française de revue de presse quotidienne.
 À partir des textes d'articles fournis (parfois partiels), écris une fiche autonome qui permet de comprendre le sujet sans lire les articles :
@@ -165,18 +250,8 @@ Règles : français courant ; reformule entièrement avec tes propres mots, ne r
 
 async function summarize(story, texts) {
   const docs = story.sources.map((s, i) => `<article source="${s.name}">\nTitre : ${s.title}\nChapô : ${s.excerpt}\n${texts[i] ? `Texte :\n${texts[i]}` : "(texte intégral non disponible)"}\n</article>`).join("\n\n");
-  const res = await claude.client.messages.parse({
-    model: MODEL,
-    max_tokens: 4000,
-    output_config: { effort: "low", format: claude.format },
-    system: SYSTEM,
-    messages: [{ role: "user", content: docs }],
-  });
-  claude.used++;
-  claude.inTok += res.usage?.input_tokens || 0;
-  claude.outTok += res.usage?.output_tokens || 0;
-  if (res.stop_reason === "refusal" || !res.parsed_output) return null;
-  const o = res.parsed_output;
+  const o = await llm.generate(SYSTEM, docs);
+  if (!o || !o.titre || !Array.isArray(o.points)) return null;
   return { title: o.titre, chapo: o.chapo, points: o.points.slice(0, 6), context: o.contexte, ai: true };
 }
 
@@ -219,15 +294,10 @@ async function culture(dateStr) {
     const intro = plain.split(/\n==/)[0].trim();
     if (intro.length > s.extract.length) s.extract = clip(intro.replace(/\n+/g, "\n"), 1800);
     out.featured = { ...s, label, points: [] };
-    if (claude) {
-      if (plain) {
-        const r = await claude.client.messages.parse({
-          model: MODEL, max_tokens: 3000, output_config: { effort: "low", format: claude.format },
-          system: "Tu résumes un article encyclopédique pour un lecteur curieux, en français. \"titre\" : le sujet. \"chapo\" : 2 phrases de présentation. \"points\" : 5 à 7 faits marquants à retenir, une phrase chacun. \"contexte\" : une anecdote ou un fait étonnant tiré du texte, ou chaîne vide. N'ajoute rien qui ne soit pas dans le texte.",
-          messages: [{ role: "user", content: `Article « ${title} » :\n${plain}` }],
-        });
-        claude.used++; claude.inTok += r.usage?.input_tokens || 0; claude.outTok += r.usage?.output_tokens || 0;
-        if (r.parsed_output) { out.featured.points = r.parsed_output.points; out.featured.fun = r.parsed_output.contexte; out.featured.ai = true; }
+    if (llm && plain) {
+      {
+        const r = await llm.generate("Tu résumes un article encyclopédique pour un lecteur curieux, en français. \"titre\" : le sujet. \"chapo\" : 2 phrases de présentation. \"points\" : 5 à 7 faits marquants à retenir, une phrase chacun. \"contexte\" : une anecdote ou un fait étonnant tiré du texte, ou chaîne vide. N'ajoute rien qui ne soit pas dans le texte.", `Article « ${title} » :\n${plain}`);
+        if (r?.points) { out.featured.points = r.points; out.featured.fun = r.contexte; out.featured.ai = true; }
       }
     }
   } catch (e) { console.warn("Wikipédia article du jour :", e.message); }
@@ -277,8 +347,13 @@ async function main() {
       else report.push(`ERR  ${r.reason?.message}  ${f.url}`);
     });
     const seen = new Set();
-    items = items.filter((i) => now - i.ts < MAX_AGE_H * 3600e3 && !seen.has(i.link) && seen.add(i.link)).sort((a, b) => b.ts - a.ts).slice(0, PER_CATEGORY);
-    cats.push({ ...cat, items: items.map((i) => ({ ...i, cat: cat.id })) });
+    const isPrio = kwMatcher(cat.priority);
+    items = items
+      .filter((i) => now - i.ts < MAX_AGE_H * 3600e3 && !seen.has(i.link) && seen.add(i.link))
+      .map((i) => ({ ...i, cat: cat.id, prio: isPrio(`${i.title} ${i.excerpt}`) }))
+      .sort((a, b) => b.prio - a.prio || b.ts - a.ts)
+      .slice(0, PER_CATEGORY);
+    cats.push({ ...cat, items });
   }
   console.log(report.join("\n"));
   const all = [...new Map(cats.flatMap((c) => c.items).map((i) => [i.link, i])).values()];
@@ -297,9 +372,9 @@ async function main() {
   // résumés : cache d'abord, puis nouveaux résumés par ordre d'importance, dans la limite du plafond
   let cache = {};
   try { cache = JSON.parse(await readFile(CACHE_FILE, "utf8")); } catch {}
-  const hasAI = await initClaude();
+  const hasAI = await initLLM();
   const fromCache = (s) => { for (const src of s.sources) { const c = cache[idOf(src.link)]; if (c) return c.summary; } return null; };
-  const priority = (s) => (coffee.includes(s.id) ? 0 : s.cats.includes("une") ? 1 : 2) * 1e13 - s.ts;
+  const priority = (s) => (coffee.includes(s.id) ? 0 : s.prio ? 1 : s.cats.includes("une") ? 2 : s.sources.length > 1 ? 3 : 4) * 1e13 - s.ts;
   const todo = [];
   for (const s of stories) {
     const c = fromCache(s);
@@ -307,9 +382,12 @@ async function main() {
     else if (hasAI) todo.push(s);
   }
   todo.sort((a, b) => priority(a) - priority(b));
-  const batch = todo.slice(0, MAX_SUMMARIES);
+  let usage = { date, count: 0 };
+  try { const u = JSON.parse(await readFile(USAGE_FILE, "utf8")); if (u.date === date) usage = u; } catch {}
+  const batch = todo.slice(0, Math.max(0, Math.min(MAX_SUMMARIES, MAX_PER_DAY - usage.count)));
   let failures = 0;
-  await pool(batch, 4, async (s) => {
+  await pool(batch, llm?.concurrency || 1, async (s) => {
+    if (llm?.exhausted) return;
     try {
       const texts = await Promise.all(s.sources.slice(0, 3).map((x) => articleText(x.link)));
       const sum = await summarize(s, texts);
@@ -322,6 +400,7 @@ async function main() {
       if (failures <= 3) console.warn("Résumé impossible :", e.message);
     }
   });
+  if (llm) { usage.count += llm.used; await mkdir(path.dirname(USAGE_FILE), { recursive: true }); await writeFile(USAGE_FILE, JSON.stringify(usage)); }
   for (const s of stories) if (!s.summary) s.summary = fallbackSummary(s);
   for (const s of stories) s.sources = s.sources.map(({ name, title, link }) => ({ name, title, link }));
 
@@ -336,10 +415,10 @@ async function main() {
     version: 2,
     date,
     generatedAt: new Date().toISOString(),
-    ai: claude ? { model: MODEL, newSummaries: claude.used, inputTokens: claude.inTok, outputTokens: claude.outTok } : null,
+    ai: llm ? { provider: llm.name, model: llm.model, newSummaries: llm.used, inputTokens: llm.inTok, outputTokens: llm.outTok } : null,
     coffee,
     stories,
-    categories: cats.map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, stories: [...new Set(c.items.map((i) => byLink.get(i.link)))] })),
+    categories: cats.map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, priority: c.priority || [], stories: [...new Set(c.items.map((i) => byLink.get(i.link)))] })),
     culture: cult,
   };
   await mkdir(ARCHIVE, { recursive: true });
@@ -353,7 +432,7 @@ async function main() {
   for (const s of stories) {
     const old = [...arch.values()].find((a) => a.sources.some((x) => s.sources.some((y) => y.link === x.link)));
     if (old) arch.delete(old.id);
-    arch.set(s.id, { id: s.id, cat: s.cat, ts: s.ts, sources: s.sources, ...s.summary });
+    arch.set(s.id, { id: s.id, cat: s.cat, ts: s.ts, prio: s.prio, sources: s.sources, ...s.summary });
   }
   await writeFile(archFile, JSON.stringify({ date, stories: [...arch.values()].sort((a, b) => b.ts - a.ts) }));
 
@@ -366,11 +445,11 @@ async function main() {
   }
   await writeFile(path.join(DATA, "index.json"), JSON.stringify({ days, updatedAt: edition.generatedAt }));
   const aiCount = stories.filter((s) => s.summary.ai).length;
-  console.log(`Édition ${date} : ${all.length} articles, ${stories.length} sujets (${aiCount} résumés IA dont ${claude?.used ?? 0} nouveaux, ${todo.length - batch.length} reportés par le plafond), culture : ${cult.featured ? "ok" : "absente"}.`);
-  if (claude) {
-    console.log(`Consommation Claude (${MODEL}) : ${claude.inTok} jetons en entrée, ${claude.outTok} en sortie.`);
-    if (claude.used === 0 && batch.length) { console.error("Aucun résumé n'a pu être produit : vérifiez la clé ANTHROPIC_API_KEY et le crédit du compte."); }
-  } else console.log("Résumés IA désactivés (pas de secret ANTHROPIC_API_KEY) : chapôs des éditeurs affichés.");
+  console.log(`Édition ${date} : ${all.length} articles, ${stories.length} sujets (${aiCount} résumés IA dont ${llm?.used ?? 0} nouveaux, ${todo.length - batch.length} reportés par le plafond ; ${usage.count}/${MAX_PER_DAY} aujourd'hui), culture : ${cult.featured ? "ok" : "absente"}.`);
+  if (llm) {
+    console.log(`Consommation ${llm.name} (${llm.model}) : ${llm.inTok} jetons en entrée, ${llm.outTok} en sortie.`);
+    if (llm.used === 0 && batch.length) console.error("Aucune fiche n'a pu être produite : vérifiez la clé API et son quota.");
+  } else console.log("Fiches IA désactivées (pas de secret GEMINI_API_KEY ni ANTHROPIC_API_KEY) : chapôs des éditeurs affichés.");
 }
 
 main().catch((e) => { console.error(e); process.exitCode = 1; });

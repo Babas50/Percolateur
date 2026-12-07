@@ -51,30 +51,48 @@ GitHub Actions (3 fois par jour)          GitHub Pages
 3. **Actions → Édition quotidienne → Run workflow** pour la première édition.
 4. Ouvrez `https://<votre-compte>.github.io/infos-quotidiennes/`, puis « Installer » ou « Ajouter à l'écran d'accueil ».
 
-Les éditions sont ensuite produites automatiquement vers 5h15, 12h et 18h, heure de Paris en hiver (une heure plus tard en été).
+Les éditions sont ensuite produites automatiquement à **6h, 12h et 18h, heure de Paris**, été comme hiver (GitHub peut les retarder de quelques minutes à une demi-heure).
 
-### Fiches résumées par Claude (recommandé)
+### Fiches résumées par IA (recommandé)
 
-Sans clé, l'appli affiche seulement le chapô (2 ou 3 lignes) fourni par chaque journal. Avec une clé de l'API Claude, la collecte lit le texte des articles et rédige pour chaque sujet une fiche reformulée : chapô, points clés, contexte. La culture générale gagne aussi ses points clés.
+Sans clé, l'appli affiche seulement le chapô (2 ou 3 lignes) fourni par chaque journal. Avec une clé, la collecte lit le texte des articles et rédige pour chaque sujet une fiche reformulée : chapô, points clés, contexte. La culture générale gagne aussi ses points clés. La clé n'est utilisée que par la GitHub Action, jamais dans le navigateur.
 
-1. Créez un compte sur la console Claude : https://platform.claude.com (distinct d'un abonnement claude.ai).
-2. **Billing** : ajoutez quelques dollars de crédit. Dans **Limits**, vous pouvez fixer un plafond mensuel.
-3. **API keys → Create key**, nommez-la `percolateur` et copiez-la (elle ne s'affiche qu'une fois).
-4. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**, nom `ANTHROPIC_API_KEY`, collez la clé.
+#### Option 1 : Gemini (gratuit, configuration actuelle)
 
-La clé n'est utilisée que par la GitHub Action, jamais dans le navigateur.
+1. Ouvrez https://aistudio.google.com et connectez-vous avec un compte Google.
+2. Cliquez sur **Get API key** (ou « Obtenir une clé API »), puis **Create API key**. Acceptez la création d'un projet si on vous le propose.
+3. Copiez la clé.
+4. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**, nom `GEMINI_API_KEY`, collez la clé.
 
-**Coût** : modèle par défaut `claude-haiku-5-5`, le plus économique. Chaque fiche n'est rédigée qu'une fois (cache), avec un plafond de 60 nouvelles fiches par passage. Estimation : quelques euros par mois au maximum. Réglages possibles dans **Settings → Secrets and variables → Actions → Variables** :
-- `CLAUDE_MODEL` : autre modèle (ex. `claude-sonnet-5-5`, plus soigné mais environ 20 fois plus cher) ;
-- `MAX_SUMMARIES` : nombre maximal de nouvelles fiches par passage.
+Le modèle est choisi automatiquement (le « Flash-Lite » stable le plus récent) ; le journal de l'Action indique lequel. Le niveau gratuit limite le nombre de requêtes par minute et par jour : la collecte s'y adapte (une requête toutes les 7,5 secondes, reprise après un refus temporaire). Si le quota du jour est atteint, les sujets restants gardent le chapô de l'éditeur et seront résumés à l'édition suivante. Les limites exactes de votre clé sont visibles sur https://aistudio.google.com/rate-limit. À savoir : sur le niveau gratuit, Google peut utiliser les contenus envoyés pour améliorer ses produits (ici, des articles de presse publics).
 
-La consommation de chaque passage est affichée dans le journal de l'Action.
+Variables facultatives (**Settings → Secrets and variables → Actions → Variables**) : `GEMINI_MODEL` pour imposer un modèle, `GEMINI_RPM` pour changer le rythme (8 requêtes par minute par défaut).
 
-## Personnaliser les sources
+#### Option 2 : Claude (payant, plus soigné)
 
-Modifiez [`sources.json`](sources.json) : chaque catégorie a un nom, une icône et une liste de flux RSS. Vous pouvez ajouter une catégorie (ex. un journal régional) avec la même structure. La prochaine collecte la prendra en compte.
+1. Créez un compte sur https://platform.claude.com, ajoutez du crédit dans **Billing** (plafond possible dans **Limits**).
+2. **API keys → Create key**, copiez la clé.
+3. Secret GitHub `ANTHROPIC_API_KEY`.
 
-Sources par défaut : Le Monde et franceinfo (flux RSS publics), Wikipédia en français.
+Modèle par défaut `claude-haiku-5-5` (variable `CLAUDE_MODEL` pour en changer). Si les deux clés sont présentes, Gemini est utilisé.
+
+#### Garde-fous
+
+Chaque fiche n'est rédigée qu'une fois (cache de 4 jours). Au plus 60 nouvelles fiches par édition (`MAX_SUMMARIES`) et 150 par jour (`MAX_SUMMARIES_PER_DAY`). La consommation de chaque passage est affichée dans le journal de l'Action.
+
+## Rubriques, priorités et sources
+
+Rubriques par défaut : **À la une**, **Économie** et **Sciences & tech**, plus la culture générale et vos catégories personnelles.
+
+**Priorités** : les sujets qui contiennent certains mots-clés remontent en tête, marqués d'une étoile ★, et sont résumés en premier.
+- Économie : CNP Assurances, La Banque Postale, La Poste, assurance, assureur, mutuelle, bancassurance, banque, bancaire, finance.
+- Sciences & tech : Android, Windows, PS5, PlayStation, Xbox, Switch 2, Nintendo, IA, intelligence artificielle, ChatGPT, OpenAI, Gemini, Copilot.
+
+Elles se modifient dans l'appli (**Réglages → Mes priorités**) ou, par défaut pour tous, dans [`sources.json`](sources.json).
+
+**Affichage** : 40 sujets dans « Tout » et 10 par rubrique, triés par importance (priorité, nombre de rédactions, une), avec un bouton « Voir plus ». Ces nombres se règlent dans **Réglages**.
+
+**Sources** : Le Monde, franceinfo, Le Figaro, BFM, Challenges, Google Actualités (recherches CNP Assurances / Banque Postale / La Poste et assurance-banque), Frandroid, Numerama, 01net, Les Numériques, Clubic, Gamekult, Nintendo-Town, Wikipédia. Pour ajouter un flux, modifiez `sources.json` ; pour vérifier qu'un flux répond : **Actions → Vérifier les flux → Run workflow**.
 
 ## Respect des droits
 

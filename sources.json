@@ -1,31 +1,39 @@
 {
-  "_doc": "Catégories par défaut et leurs flux RSS. Ajoutez/retirez des flux ici : la collecte quotidienne les prendra en compte.",
+  "_doc": "Rubriques par défaut, leurs flux RSS et leurs mots-clés prioritaires (remontés en tête). Les priorités se règlent aussi dans l'appli (Réglages). Tester un flux : Actions > Vérifier les flux.",
   "categories": [
-    { "id": "une", "label": "À la une", "emoji": "📰", "feeds": [
+    { "id": "une", "label": "À la une", "emoji": "📰", "priority": [], "feeds": [
       { "name": "Le Monde", "url": "https://www.lemonde.fr/rss/une.xml" },
       { "name": "franceinfo", "url": "https://www.francetvinfo.fr/titres.rss" }
     ]},
-    { "id": "monde", "label": "Monde", "emoji": "🌍", "feeds": [
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/international/rss_full.xml" },
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/monde.rss" }
-    ]},
-    { "id": "france", "label": "France", "emoji": "🇫🇷", "feeds": [
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/politique/rss_full.xml" },
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/societe/rss_full.xml" },
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/france.rss" }
-    ]},
-    { "id": "economie", "label": "Économie", "emoji": "💶", "feeds": [
+    { "id": "economie", "label": "Économie", "emoji": "💶",
+      "priority": ["CNP Assurances", "CNP", "Banque Postale", "La Poste", "assurance", "assureur", "mutuelle", "bancassurance", "banque", "bancaire", "finance", "financier"],
+      "feeds": [
       { "name": "Le Monde", "url": "https://www.lemonde.fr/economie/rss_full.xml" },
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/economie.rss" }
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/argent/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/economie.rss" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/economie/entreprises.rss" },
+      { "name": "Le Figaro", "url": "https://www.lefigaro.fr/rss/figaro_economie.xml" },
+      { "name": "Le Figaro", "url": "https://www.lefigaro.fr/rss/figaro_societes.xml" },
+      { "name": "BFM", "url": "https://www.bfmtv.com/rss/economie/" },
+      { "name": "Challenges", "url": "https://www.challenges.fr/rss.xml" },
+      { "name": "Google Actualités", "url": "https://news.google.com/rss/search?q=%22CNP+Assurances%22+OR+%22Banque+Postale%22+OR+%22groupe+La+Poste%22+when:2d&hl=fr&gl=FR&ceid=FR:fr" },
+      { "name": "Google Actualités", "url": "https://news.google.com/rss/search?q=assureurs+OR+mutuelles+OR+bancassurance+OR+%22secteur+bancaire%22+when:1d&hl=fr&gl=FR&ceid=FR:fr" }
     ]},
-    { "id": "sciences", "label": "Sciences & tech", "emoji": "🔬", "feeds": [
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/sciences/rss_full.xml" },
+    { "id": "sciences", "label": "Sciences & tech", "emoji": "🔬",
+      "priority": ["Android", "Windows", "PS5", "PlayStation", "Xbox", "Switch 2", "Nintendo", "IA", "intelligence artificielle", "ChatGPT", "OpenAI", "Gemini", "Copilot"],
+      "feeds": [
       { "name": "Le Monde", "url": "https://www.lemonde.fr/pixels/rss_full.xml" },
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/sciences.rss" }
-    ]},
-    { "id": "culture", "label": "Culture", "emoji": "🎭", "feeds": [
-      { "name": "Le Monde", "url": "https://www.lemonde.fr/culture/rss_full.xml" },
-      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/culture.rss" }
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/intelligence-artificielle/rss_full.xml" },
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/jeux-video/rss_full.xml" },
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/sciences/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/sciences.rss" },
+      { "name": "Frandroid", "url": "https://www.frandroid.com/feed" },
+      { "name": "Numerama", "url": "https://www.numerama.com/feed/" },
+      { "name": "01net", "url": "https://www.01net.com/actualites/feed/" },
+      { "name": "Les Numériques", "url": "https://www.lesnumeriques.com/rss.xml" },
+      { "name": "Clubic", "url": "https://www.clubic.com/feed/rss" },
+      { "name": "Gamekult", "url": "https://www.gamekult.com/feed.xml" },
+      { "name": "Nintendo-Town", "url": "https://www.nintendo-town.fr/feed/" }
     ]}
   ]
 }

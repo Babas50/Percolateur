@@ -190,3 +190,7 @@ details p { margin: 6px 0; font-size: .93rem; line-height: 1.55; }
 .list details summary { color: inherit; font-size: 1rem; }
 .feat .body h4 { margin-top: 14px; }
 @media (min-width: 960px) { .reader-bar { top: 74px; } }
+
+.item .meta .prio { color: var(--accent); font-weight: 700; }
+.more { text-align: center; margin-top: 14px; }
+.btn.small { font-size: .82rem; padding: 4px 8px; justify-self: start; }
