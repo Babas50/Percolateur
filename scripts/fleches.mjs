@@ -266,7 +266,9 @@ const shorten = (d) => {
   return s.charAt(0).toUpperCase() + s.slice(1);
 };
 const fold = (s) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase();
-const leaks = (def, x) => { const f = fold(def); const stem = x.word.slice(0, Math.max(4, x.word.length - 2)); return f.includes(x.word) || (x.word.length >= 5 && f.includes(stem)) || (x.lemme && x.lemme.length >= 4 && f.includes(fold(x.lemme))); };
+const leaks = (def, x) => { const f = fold(def);
+  if (x.word.length <= 3) return new RegExp(`(^|[^A-Z])${x.word}([^A-Z]|$)`).test(f); // mot court : mot entier seulement
+  const stem = x.word.slice(0, Math.max(4, x.word.length - 2)); return f.includes(x.word) || (x.word.length >= 5 && f.includes(stem)) || (x.lemme && x.lemme.length >= 4 && f.includes(fold(x.lemme))); };
 
 async function definitions(items) {
   const g = await geminiDefs(items);
