@@ -1,0 +1,63 @@
+name: Édition quotidienne
+
+on:
+  schedule:
+    - cron: "15 4 * * *"   # ~5h15 (hiver) / 6h15 (été), heure de Paris
+    - cron: "0 11 * * *"   # mise à jour de la mi-journée
+    - cron: "0 17 * * *"   # mise à jour de fin de journée
+  workflow_dispatch:
+  push:
+    branches: [main]
+
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+
+concurrency:
+  group: edition
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    env:
+      HAS_CLAUDE_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+
+      - name: Installer le SDK Claude (seulement si la clé est configurée)
+        if: env.HAS_CLAUDE_KEY == 'true'
+        run: npm install --no-audit --no-fund
+
+      - name: Collecter l'actualité
+        env:
+          ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
+          CLAUDE_MODEL: ${{ vars.CLAUDE_MODEL }}
+        run: node scripts/fetch.mjs
+
+      - name: Enregistrer les données dans le dépôt
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add public/data
+          if git diff --cached --quiet; then echo "Rien de nouveau"; else git commit -m "Édition du $(TZ=Europe/Paris date +%F) $(TZ=Europe/Paris date +%Hh%M)" && git pull --rebase && git push; fi
+
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: public
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

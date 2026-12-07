@@ -1,0 +1,31 @@
+{
+  "_doc": "Catégories par défaut et leurs flux RSS. Ajoutez/retirez des flux ici : la collecte quotidienne les prendra en compte.",
+  "categories": [
+    { "id": "une", "label": "À la une", "emoji": "📰", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/rss/une.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/titres.rss" }
+    ]},
+    { "id": "monde", "label": "Monde", "emoji": "🌍", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/international/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/monde.rss" }
+    ]},
+    { "id": "france", "label": "France", "emoji": "🇫🇷", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/politique/rss_full.xml" },
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/societe/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/france.rss" }
+    ]},
+    { "id": "economie", "label": "Économie", "emoji": "💶", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/economie/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/economie.rss" }
+    ]},
+    { "id": "sciences", "label": "Sciences & tech", "emoji": "🔬", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/sciences/rss_full.xml" },
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/pixels/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/sciences.rss" }
+    ]},
+    { "id": "culture", "label": "Culture", "emoji": "🎭", "feeds": [
+      { "name": "Le Monde", "url": "https://www.lemonde.fr/culture/rss_full.xml" },
+      { "name": "franceinfo", "url": "https://www.francetvinfo.fr/culture.rss" }
+    ]}
+  ]
+}

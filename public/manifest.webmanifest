@@ -1,0 +1,21 @@
+{
+  "name": "Infos quotidiennes",
+  "short_name": "Infos",
+  "description": "L'essentiel de l'actualité, les sujets de la machine à café et un peu de culture générale.",
+  "lang": "fr",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#f6f3ee",
+  "theme_color": "#b4532a",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
+    { "src": "icons/icon.svg", "sizes": "any", "type": "image/svg+xml" }
+  ],
+  "shortcuts": [
+    { "name": "Mes épingles", "url": "./#/epingles" },
+    { "name": "Sujets suivis", "url": "./#/suivis" }
+  ]
+}

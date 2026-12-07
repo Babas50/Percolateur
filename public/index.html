@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <title>Infos quotidiennes</title>
+  <meta name="description" content="L'essentiel de l'actualité, les sujets de la machine à café et un peu de culture générale, chaque matin.">
+  <meta name="theme-color" content="#f6f3ee" media="(prefers-color-scheme: light)">
+  <meta name="theme-color" content="#16181d" media="(prefers-color-scheme: dark)">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="stylesheet" href="style.css">
+  <script>
+    // thème appliqué avant le rendu pour éviter le flash
+    try { const t = JSON.parse(localStorage.getItem("iq:v1") || "{}").theme; if (t && t !== "auto") document.documentElement.dataset.theme = t; } catch {}
+  </script>
+</head>
+<body>
+  <header class="topbar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true">☕</span>
+      <div>
+        <h1>Infos quotidiennes</h1>
+        <p id="edition-date" class="muted small">Chargement…</p>
+      </div>
+    </div>
+    <button id="refresh" class="icon-btn" title="Actualiser" aria-label="Actualiser">⟳</button>
+  </header>
+
+  <nav class="tabs" aria-label="Sections">
+    <a href="#/jour" data-view="jour"><span aria-hidden="true">📰</span><b>Aujourd'hui</b></a>
+    <a href="#/epingles" data-view="epingles"><span aria-hidden="true">📌</span><b>Épingles</b><i class="badge" id="badge-pins"></i></a>
+    <a href="#/suivis" data-view="suivis"><span aria-hidden="true">🔭</span><b>Suivis</b><i class="badge" id="badge-topics"></i></a>
+    <a href="#/culture" data-view="culture"><span aria-hidden="true">🎓</span><b>Culture</b></a>
+    <a href="#/reglages" data-view="reglages"><span aria-hidden="true">⚙️</span><b>Réglages</b></a>
+  </nav>
+
+  <main id="app" tabindex="-1"></main>
+
+  <div id="toast" role="status" aria-live="polite"></div>
+  <dialog id="dlg"></dialog>
+
+  <script src="app.js" type="module"></script>
+</body>
+</html>
