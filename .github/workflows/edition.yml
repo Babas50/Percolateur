@@ -5,6 +5,11 @@ on:
     # toutes les 20 minutes : scripts/should-run.mjs ne lance que la première édition de chaque créneau (6h, 12h, 18h à Paris)
     - cron: "7,27,47 * * * *"
   workflow_dispatch:
+    inputs:
+      auto:
+        description: "Lancement planifié externe : n'éditer que si le créneau n'est pas encore fait"
+        type: boolean
+        default: false
   push:
     branches: [main]
 
@@ -40,8 +45,8 @@ jobs:
         run: |
           # planifié ou envoi de code : nouvelle édition seulement si le créneau n'est pas encore fait ;
           # lancement manuel : toujours. Un envoi de code redéploie le site dans tous les cas.
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else node scripts/should-run.mjs | tee /dev/stderr | grep '^run=' >> "$GITHUB_OUTPUT"; fi
-          if [ "${{ github.event_name }}" = "schedule" ]; then grep -q '^run=true' "$GITHUB_OUTPUT" && echo "deploy=true" >> "$GITHUB_OUTPUT" || echo "deploy=false" >> "$GITHUB_OUTPUT"; else echo "deploy=true" >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.auto }}" != "true" ]; then echo "run=true" >> "$GITHUB_OUTPUT"; else node scripts/should-run.mjs | tee /dev/stderr | grep '^run=' >> "$GITHUB_OUTPUT"; fi
+          if [ "${{ github.event_name }}" = "schedule" ] || [ "${{ inputs.auto }}" = "true" ]; then grep -q '^run=true' "$GITHUB_OUTPUT" && echo "deploy=true" >> "$GITHUB_OUTPUT" || echo "deploy=false" >> "$GITHUB_OUTPUT"; else echo "deploy=true" >> "$GITHUB_OUTPUT"; fi
 
       - name: Installer le SDK Claude (seulement si sa clé est configurée)
         if: steps.slot.outputs.run == 'true' && env.HAS_CLAUDE_KEY == 'true'
