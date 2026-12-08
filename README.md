@@ -132,3 +132,15 @@ public/                    l'application (HTML/CSS/JS sans framework)
 
 - GitHub suspend les tâches planifiées d'un dépôt public après 60 jours sans activité. Les commits de données de l'Action comptent normalement comme activité ; en cas d'arrêt, relancez le workflow depuis l'onglet Actions.
 - Si un flux ne répond plus, la collecte continue avec les autres et le journal de l'Action indique `ERR` à côté de l'URL concernée.
+
+## Droits d'auteur
+
+Copyright (c) 2026 Sébastien. Tous droits réservés.
+Aucune autorisation de réutiliser, copier, modifier ou redistribuer ce code sans accord écrit.
+
+Cette mention couvre le code de l'application (dossiers `public/` et `scripts/`, workflows, configuration). Elle ne s'applique pas aux contenus de tiers, qui restent la propriété de leurs auteurs et gardent leur propre licence :
+
+- **Actualités** : titres, chapôs et articles appartiennent à leurs éditeurs. Les fiches en sont des résumés reformulés, avec la source citée et un lien vers l'article d'origine. Sources utilisées : Le Monde, franceinfo, Le Figaro, BFM, Challenges, Frandroid, Numerama, 01net, Les Numériques, Clubic, Gamekult, Nintendo-Town, et Google Actualités (agrégateur, pour les sujets CNP Assurances, La Banque Postale et groupe La Poste). La liste exacte est dans `sources.json`.
+- **Culture générale** : textes et images de Wikipédia et de Wikimedia Commons (licence CC BY-SA 4.0, attribution affichée dans l'appli).
+- **Mots fléchés** : la liste de mots `scripts/data/mots.json` est dérivée de Lexique 3.83 (lexique.org) et reste sous licence **CC BY-SA 4.0**, comme l'exige sa licence d'origine (voir `scripts/data/LICENCE.txt`). Les définitions de secours viennent du Wiktionnaire (CC BY-SA). Les définitions principales sont rédigées par Gemini (Google).
+- **Fête du jour** : « Les saints et fêtes du calendrier », data.gouv.fr (Licence Ouverte / Etalab).
