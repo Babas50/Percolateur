@@ -28,6 +28,8 @@ jobs:
       HAS_CLAUDE_KEY: ${{ secrets.ANTHROPIC_API_KEY != '' }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: main # dernière version, y compris l'édition qu'un run précédent vient d'enregistrer
 
       - uses: actions/setup-node@v4
         with:
