@@ -465,5 +465,12 @@ getJSON("data/fetes.json").then((j) => { fetes = j.fetes; updateHeader(); }).cat
   await loadEdition();
   updateHeader(); updateBadges(); render();
   addEventListener("pagehide", () => { state.lastVisit = Date.now(); save(); });
-  if ("serviceWorker" in navigator && location.protocol !== "file:") navigator.serviceWorker.register("sw.js").catch(() => {});
+  if ("serviceWorker" in navigator && location.protocol !== "file:") {
+    // nouvelle version installée : on recharge une fois pour l'afficher tout de suite
+    const hadController = !!navigator.serviceWorker.controller;
+    let reloaded = false;
+    navigator.serviceWorker.addEventListener("controllerchange", () => { if (hadController && !reloaded) { reloaded = true; location.reload(); } });
+    navigator.serviceWorker.register("sw.js").then((r) => r.update()).catch(() => {});
+    document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") navigator.serviceWorker.getRegistration().then((r) => r?.update()).catch(() => {}); });
+  }
 })();
