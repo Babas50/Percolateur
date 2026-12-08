@@ -1,0 +1,24 @@
+name: Télécharger le calendrier des fêtes (ponctuel)
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  saints:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Télécharger « Les saints et fêtes du calendrier » (data.gouv.fr, Licence Ouverte)
+        run: |
+          mkdir -p scripts/data
+          curl -sSL --fail -m 60 -o scripts/data/saints-source.json "https://www.data.gouv.fr/api/1/datasets/r/1ade6931-5792-4088-a9c1-9f2ba5f0bf68"
+          head -c 1500 scripts/data/saints-source.json; echo
+      - name: Enregistrer
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add scripts/data/saints-source.json
+          git diff --cached --quiet || (git commit -m "Calendrier des fêtes (source data.gouv.fr)" && git pull --rebase && git push)

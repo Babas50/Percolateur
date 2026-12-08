@@ -426,7 +426,9 @@ window.addEventListener("hashchange", () => {
 // pas de bouton d'actualisation : l'édition est rechargée quand on revient sur l'appli après 15 minutes
 let loadedAt = Date.now();
 document.addEventListener("visibilitychange", async () => {
-  if (document.visibilityState !== "visible" || Date.now() - loadedAt < 15 * 60e3) return;
+  if (document.visibilityState !== "visible") return;
+  updateHeader();
+  if (Date.now() - loadedAt < 15 * 60e3) return;
   loadedAt = Date.now();
   const before = edition?.generatedAt;
   await loadEdition();
@@ -440,8 +442,21 @@ window.addEventListener("beforeinstallprompt", (e) => { e.preventDefault(); defe
 function setupInstall() { const b = $("#install"); if (b) b.hidden = !deferredPrompt; }
 
 function updateHeader() {
-  $("#edition-date").textContent = edition ? `Édition du ${fmtDay(edition.date)}` : loadError ? "Hors ligne" : "Chargement…";
+  // la date affichée est celle du jour (horloge du téléphone) ; l'heure de l'édition est précisée à côté
+  const today = localDay(), cap = (x) => x.charAt(0).toUpperCase() + x.slice(1);
+  let txt = cap(fmtDay(today));
+  if (edition) txt += edition.date === today ? ` · édition de ${fmtTime(edition.generatedAt)}` : ` · édition du ${fmtShortDay(edition.date)} ${fmtTime(edition.generatedAt)}, la suivante arrive bientôt`;
+  else if (loadError) txt += " · hors ligne";
+  $("#edition-date").textContent = txt;
+  const f = fetes?.[today.slice(5)];
+  $("#fete").hidden = !f;
+  if (f) $("#fete").textContent = `🎉 Fête du jour : ${f}`;
 }
+
+// fête du jour : calendrier fixe (data.gouv.fr, Licence Ouverte), lu selon la date du téléphone
+const localDay = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`; };
+let fetes = null;
+getJSON("data/fetes.json").then((j) => { fetes = j.fetes; updateHeader(); }).catch(() => {});
 
 // ---------- démarrage ----------
 (async function start() {

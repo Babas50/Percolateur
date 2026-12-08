@@ -242,3 +242,4 @@ main { width: 100%; }
 @media (min-width: 700px) { .cl { font-size: 9.5px; } .jc.let { font-size: 1.5rem; } }
 .cl:has(.ar-r), .cl:has(.ar-rd) { padding-right: 7px; }
 .cl:has(.ar-d), .cl:has(.ar-dr) { padding-bottom: 7px; }
+.fete { margin: 1px 0 0; color: var(--accent); font-weight: 600; }
