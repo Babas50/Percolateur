@@ -3,6 +3,7 @@ const KEY = "iq:mots:";
 const esc = (s = "") => String(s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 const STEP = { r: [0, 1, 0, 1], d: [1, 0, 1, 0], rd: [0, 1, 1, 0], dr: [1, 0, 0, 1] }; // [départ dr, départ dc, pas dr, pas dc]
 const ARROW = { r: "▸", d: "▾", rd: "↴", dr: "↳" };
+const KEYS = ["AZERTYUIOP", "QSDFGHJKLM", "WXCVBN<"]; // clavier intégré : le clavier du téléphone ne s'ouvre jamais
 const ARROW_TXT = { r: "→", d: "↓", rd: "→↓", dr: "↓→" };
 
 let puzzle = null, loadErr = null, st = null, sel = { word: 0, idx: 0 };
@@ -54,10 +55,8 @@ export async function setupJeu(root) {
     <div class="jeu-head">
       <div><div class="kicker">🧩 Mots fléchés du jour</div><p class="muted small">${new Date(puzzle.date + "T12:00:00").toLocaleDateString("fr-FR", { weekday: "long", day: "numeric", month: "long" })} · ${puzzle.words.length} mots · <span id="jeu-prog"></span></p></div>
     </div>
-    <div class="jeu-clue" id="jeu-clue" aria-live="polite"></div>
     <div class="jeu-wrap">
       <div class="jeu-grid" id="jeu-grid" style="grid-template-columns:repeat(${puzzle.width},1fr)">${cellsHTML()}</div>
-      <input id="jeu-input" class="jeu-input" autocomplete="off" autocorrect="off" autocapitalize="characters" spellcheck="false" enterkeyhint="next" aria-label="Saisir une lettre">
     </div>
     <div class="jeu-actions">
       <button class="btn" data-j="hint">💡 Indice</button>
@@ -66,6 +65,10 @@ export async function setupJeu(root) {
       <button class="btn" data-j="solve">👁 Solution</button>
     </div>
     <div id="jeu-done"></div>
+    <div class="jeu-pad" id="jeu-pad">
+      <div class="jeu-padbar"><div class="jeu-clue" id="jeu-clue" aria-live="polite"></div><button class="jeu-close" data-k="close" aria-label="Fermer le clavier">▾</button></div>
+      ${KEYS.map((row) => `<div class="jeu-row">${[...row].map((ch) => ch === "<" ? `<button class="kb wide" data-k="back" aria-label="Effacer la lettre">⌫</button>` : `<button class="kb" data-k="${ch}">${ch}</button>`).join("")}</div>`).join("")}
+    </div>
     <p class="muted small jeu-legal">Grille construite automatiquement à partir de la liste de mots Lexique 3.83 (lexique.org, CC BY-SA 4.0).${puzzle.ai ? " Définitions rédigées par IA, à vérifier en cas de doute." : ""} Définitions de secours : Wiktionnaire (CC BY-SA).</p>`;
   bind(el);
   paint();
@@ -108,7 +111,18 @@ function paint() {
     : st.revealed ? `<div class="card jeu-bravo">Solution affichée. Nouvelle grille demain matin.</div>` : "";
 }
 
-function focusInput() { const i = document.getElementById("jeu-input"); if (i) { i.value = ""; i.focus({ preventScroll: true }); } }
+// clavier intégré ouvert : barre d'onglets masquée, la case active reste visible au-dessus du clavier
+function focusInput() { document.body.classList.add("jeu-typing"); requestAnimationFrame(keepVisible); }
+function closePad() { document.body.classList.remove("jeu-typing"); }
+function keepVisible() {
+  const cur = document.querySelector(".jc.let.cur"), pad = document.getElementById("jeu-pad");
+  if (!cur) return;
+  const r = cur.getBoundingClientRect();
+  const bottomLimit = (document.body.classList.contains("jeu-typing") && pad ? pad.getBoundingClientRect().top : innerHeight) - 8;
+  const topLimit = (document.querySelector(".topbar")?.getBoundingClientRect().bottom || 0) + 8;
+  if (r.bottom > bottomLimit) scrollBy({ top: r.bottom - bottomLimit, behavior: "smooth" });
+  else if (r.top < topLimit) scrollBy({ top: r.top - topLimit, behavior: "smooth" });
+}
 
 function select(k, toggle) {
   const ws = puzzle.at[k] || [];
@@ -161,26 +175,38 @@ function confirmTap(btn, label, fn) {
   setTimeout(() => { if (armed === btn) { armed = null; btn.textContent = btn.dataset.label; } }, 3000);
 }
 
+// clavier physique (ordinateur, clavier Bluetooth) : écouté sur toute la page tant que la grille est affichée
+document.addEventListener("keydown", (e) => {
+  if (!puzzle || !st || !document.getElementById("jeu") || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.target.closest?.("input, textarea, select, dialog")) return;
+  const map = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
+  const ch = e.key.length === 1 ? e.key.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toUpperCase() : "";
+  if (/^[A-Z]$/.test(ch)) { e.preventDefault(); typeLetter(ch); }
+  else if (e.key === "Backspace") { e.preventDefault(); backspace(); }
+  else if (map[e.key]) { e.preventDefault(); move(...map[e.key]); }
+  else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); nextWord(e.shiftKey ? -1 : 1); paint(); }
+  else if (e.key === " ") { e.preventDefault(); select(curKey(), true); }
+  else if (e.key === "Escape") closePad();
+  else return;
+  requestAnimationFrame(keepVisible);
+});
+
 function bind(el) {
-  const input = el.querySelector("#jeu-input");
   el.querySelector("#jeu-grid").addEventListener("click", (e) => {
     const cl = e.target.closest(".cl");
     if (cl) { const w = puzzle.words[+cl.dataset.w]; const empty = w.cells.findIndex(([r, c]) => !letterAt(r * puzzle.width + c)); sel = { word: w.i, idx: Math.max(0, empty) }; paint(); focusInput(); return; }
     const b = e.target.closest(".jc.let");
     if (b) { const k = +b.dataset.k; select(k, k === curKey()); focusInput(); }
   });
-  input.addEventListener("input", () => {
-    const v = input.value.normalize("NFD").replace(/[̀-ͯ]/g, "").toUpperCase().replace(/[^A-Z]/g, "");
-    input.value = "";
-    for (const ch of v) typeLetter(ch);
+  el.querySelector("#jeu-pad").addEventListener("click", (e) => {
+    const k = e.target.closest("[data-k]")?.dataset.k;
+    if (!k) return;
+    if (k === "close") closePad();
+    else if (k === "back") backspace();
+    else typeLetter(k);
+    requestAnimationFrame(keepVisible);
   });
-  input.addEventListener("keydown", (e) => {
-    const map = { ArrowRight: [0, 1], ArrowLeft: [0, -1], ArrowDown: [1, 0], ArrowUp: [-1, 0] };
-    if (e.key === "Backspace") { e.preventDefault(); backspace(); }
-    else if (map[e.key]) { e.preventDefault(); move(...map[e.key]); }
-    else if (e.key === "Enter" || e.key === "Tab") { e.preventDefault(); nextWord(e.shiftKey ? -1 : 1); paint(); }
-    else if (e.key === " ") { e.preventDefault(); select(curKey(), true); }
-  });
+  el.querySelector("#jeu-pad").addEventListener("pointerdown", (e) => e.preventDefault()); // pas de sélection ni de zoom au double appui
   el.querySelector(".jeu-actions").addEventListener("click", (e) => {
     const b = e.target.closest("[data-j]");
     if (!b) return;

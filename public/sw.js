@@ -1,5 +1,5 @@
 // Service worker : coquille en cache (hors ligne), données en « réseau d'abord »
-const VERSION = "iq-v11";
+const VERSION = "iq-v12";
 const SHELL = ["./", "index.html", "style.css", "app.js", "jeu.js", "manifest.webmanifest", "icons/icon.svg", "icons/icon-192.png", "icons/icon-512.png"];
 
 self.addEventListener("install", (e) => {

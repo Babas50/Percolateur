@@ -299,7 +299,7 @@ async function render() {
   }
   if (v === "suivis") { setTimeout(() => { state.topics.forEach((t) => (t.lastSeen = Date.now())); save(); }, 4000); }
   if (v === "reglages") setupInstall();
-  if (v === "jeu") setupJeu(app);
+  if (v === "jeu") setupJeu(app); else document.body.classList.remove("jeu-typing");
 }
 function updateBadges() {
   $("#badge-pins").textContent = state.pins.length || "";
