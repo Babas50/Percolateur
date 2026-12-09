@@ -372,7 +372,9 @@ async function main() {
     });
     const seen = new Set();
     const isPrio = kwMatcher(cat.priority);
+    const isExcluded = cat.exclude?.length ? kwMatcher(cat.exclude) : () => false; // ex. les autres communes homonymes
     items = items
+      .filter((i) => !isExcluded(`${i.title} ${i.excerpt}`))
       .filter((i) => now - i.ts < (cat.maxAgeH || MAX_AGE_H) * 3600e3 && !seen.has(i.link) && seen.add(i.link))
       .map((i) => ({ ...i, cat: cat.id, prio: isPrio(`${i.title} ${i.excerpt}`) }))
       .sort((a, b) => b.prio - a.prio || b.ts - a.ts)

@@ -156,13 +156,29 @@
       "feeds": [
         {
           "name": "Google Actualités",
-          "url": "https://news.google.com/rss/search?q=Bagneux+when:7d&hl=fr&gl=FR&ceid=FR:fr"
+          "url": "https://news.google.com/rss/search?q=Bagneux+(%22Hauts-de-Seine%22+OR+92+OR+92220+OR+Montrouge+OR+Ch%C3%A2tillon+OR+Fontenay-aux-Roses+OR+Sceaux+OR+Cachan+OR+Arcueil+OR+%22Bourg-la-Reine%22+OR+%22Grand+Paris%22)+-Saumur+-%22Maine-et-Loire%22+-Allier+-Aisne+-Marne+-Indre+when:7d&hl=fr&gl=FR&ceid=FR:fr"
         },
         {
           "name": "Le Parisien",
           "url": "https://feeds.leparisien.fr/leparisien/rss/hauts-de-seine-92"
         }
-      ]
+      ],
+      "exclude": [
+        "Maine-et-Loire",
+        "Saumur",
+        "Saumurois",
+        "Allier",
+        "Aisne",
+        "Soissons",
+        "Marne",
+        "Indre",
+        "Meurthe-et-Moselle",
+        "Aube",
+        "Bagneux-la-Fosse",
+        "dolmen",
+        "Anjou"
+      ],
+      "_doc": "Bagneux (92220) seulement : la requête exige un indice Hauts-de-Seine et « exclude » écarte les autres communes nommées Bagneux."
     }
   ]
 }
