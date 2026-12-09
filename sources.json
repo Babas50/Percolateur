@@ -146,7 +146,7 @@
     },
     {
       "id": "bagneux",
-      "label": "Bagneux & 92",
+      "label": "Bagneux (92)",
       "emoji": "🏙️",
       "maxAgeH": 168,
       "priority": [
@@ -156,11 +156,14 @@
       "feeds": [
         {
           "name": "Google Actualités",
-          "url": "https://news.google.com/rss/search?q=Bagneux+(%22Hauts-de-Seine%22+OR+92+OR+92220+OR+Montrouge+OR+Ch%C3%A2tillon+OR+Fontenay-aux-Roses+OR+Sceaux+OR+Cachan+OR+Arcueil+OR+%22Bourg-la-Reine%22+OR+%22Grand+Paris%22)+-Saumur+-%22Maine-et-Loire%22+-Allier+-Aisne+-Marne+-Indre+when:7d&hl=fr&gl=FR&ceid=FR:fr"
+          "url": "https://news.google.com/rss/search?q=%22Bagneux%22+-Saumur+-%22Maine-et-Loire%22+-Allier+-Aisne+-Marne+-Indre+-Meurthe+when:7d&hl=fr&gl=FR&ceid=FR:fr"
         },
         {
           "name": "Le Parisien",
-          "url": "https://feeds.leparisien.fr/leparisien/rss/hauts-de-seine-92"
+          "url": "https://feeds.leparisien.fr/leparisien/rss/hauts-de-seine-92",
+          "require": [
+            "Bagneux"
+          ]
         }
       ],
       "exclude": [
@@ -176,9 +179,22 @@
         "Aube",
         "Bagneux-la-Fosse",
         "dolmen",
-        "Anjou"
+        "Anjou",
+        "(02)",
+        "(03)",
+        "(10)",
+        "(36)",
+        "(49)",
+        "(51)",
+        "(54)",
+        "02290",
+        "03460",
+        "36210",
+        "51260",
+        "54170",
+        "49400"
       ],
-      "_doc": "Bagneux (92220) seulement : la requête exige un indice Hauts-de-Seine et « exclude » écarte les autres communes nommées Bagneux."
+      "_doc": "Bagneux (92220) seulement : les autres communes nommées Bagneux sont écartées (« exclude ») ; le flux Le Parisien 92 ne garde que les articles qui citent Bagneux."
     }
   ]
 }
