@@ -373,7 +373,7 @@ async function main() {
     const seen = new Set();
     const isPrio = kwMatcher(cat.priority);
     items = items
-      .filter((i) => now - i.ts < MAX_AGE_H * 3600e3 && !seen.has(i.link) && seen.add(i.link))
+      .filter((i) => now - i.ts < (cat.maxAgeH || MAX_AGE_H) * 3600e3 && !seen.has(i.link) && seen.add(i.link))
       .map((i) => ({ ...i, cat: cat.id, prio: isPrio(`${i.title} ${i.excerpt}`) }))
       .sort((a, b) => b.prio - a.prio || b.ts - a.ts)
       .slice(0, PER_CATEGORY);

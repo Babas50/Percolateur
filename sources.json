@@ -143,6 +143,26 @@
           "url": "https://www.nintendo-town.fr/feed/"
         }
       ]
+    },
+    {
+      "id": "bagneux",
+      "label": "Bagneux & 92",
+      "emoji": "🏙️",
+      "maxAgeH": 168,
+      "priority": [
+        "Bagneux",
+        "92220"
+      ],
+      "feeds": [
+        {
+          "name": "Google Actualités",
+          "url": "https://news.google.com/rss/search?q=Bagneux+when:7d&hl=fr&gl=FR&ceid=FR:fr"
+        },
+        {
+          "name": "Le Parisien",
+          "url": "https://feeds.leparisien.fr/leparisien/rss/hauts-de-seine-92"
+        }
+      ]
     }
   ]
 }

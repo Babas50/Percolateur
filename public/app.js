@@ -235,6 +235,7 @@ const views = {
             <input type="hidden" name="cid">
             <div class="row"><label style="width:80px">Icône<input name="emoji" maxlength="2" placeholder="⚽"></label><label style="flex:1">Nom<input name="label" required placeholder="Ex. : Sport, Climat, Ma région…"></label></div>
             <label>Mots-clés (virgules, « - » pour exclure)<input name="kw" required placeholder="climat, GIEC, canicule, sécheresse"></label>
+            <p class="muted small" style="margin:0">Chaque mot-clé est un mot ou une courte expression cherchée telle quelle dans les sujets du jour. Écrivez « Bagneux, 92220 » plutôt qu'une phrase. La catégorie ne trie que les sujets déjà collectés : pour un thème que les journaux nationaux couvrent peu, demandez une nouvelle source.</p>
             <div class="row"><button class="btn primary">Enregistrer la catégorie</button></div>
           </form>
         </div>
@@ -412,7 +413,11 @@ app.addEventListener("submit", (e) => {
     if (!data.keywords.length) return;
     if (el.cid.value) Object.assign(state.customCats.find((c) => c.id === el.cid.value), data);
     else state.customCats.push({ id: uid(), ...data });
-    save(); toast("Catégorie enregistrée 🏷️"); render();
+    save();
+    const n = (edition?.stories || []).filter(matcher(data.keywords)).length;
+    const long = data.keywords.filter((k) => k.replace(/^-/, "").trim().split(/\s+/).length >= 4);
+    toast(long.length ? `« ${long[0]} » est cherché mot pour mot : séparez plutôt les mots-clés par des virgules` : `Catégorie enregistrée 🏷️ ${n} sujet${n > 1 ? "s" : ""} aujourd'hui`);
+    render();
   }
 });
 let prevRoute = route();
