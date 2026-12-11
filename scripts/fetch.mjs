@@ -16,7 +16,7 @@ const PER_CATEGORY = 80; // articles retenus par rubrique (les prioritaires d'ab
 const MAX_AGE_H = 36; // âge max d'un article dans l'édition du jour
 const EXCERPT_LEN = 300; // chapô RSS conservé (repli sans IA)
 const ARTICLE_CHARS = 7000; // texte lu par article, envoyé au modèle
-const MAX_SUMMARIES = +(process.env.MAX_SUMMARIES || 60); // plafond de fiches NOUVELLES par passage (maîtrise du coût)
+const MAX_SUMMARIES = +(process.env.MAX_SUMMARIES || 75); // plafond de fiches NOUVELLES par édition (2 éditions : 150 par jour)
 const MAX_PER_DAY = +(process.env.MAX_SUMMARIES_PER_DAY || 150); // plafond de fiches nouvelles par jour
 const USAGE_FILE = path.join(DATA, "cache", "usage.json");
 const UA = "Mozilla/5.0 (compatible; Percolateur/1.0; +https://github.com)";
@@ -163,6 +163,17 @@ function clusterStories(items) {
 let llm = null;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
+// journal des requêtes Gemini : une ligne par appel, compteurs par modèle et par code de réponse
+const reqLog = { total: 0, byStatus: {}, byModel: {} };
+function logRequest(model, status, ms) {
+  reqLog.total++;
+  reqLog.byStatus[status] = (reqLog.byStatus[status] || 0) + 1;
+  const m = (reqLog.byModel[model] ||= {});
+  m[status] = (m[status] || 0) + 1;
+  const label = status === 200 ? "ok" : status === 429 ? "429 quota" : status === 503 ? "503 saturé" : status === 0 ? "réseau/délai" : `erreur ${status}`;
+  console.log(`[gemini] #${reqLog.total} ${model} ${label} (${(ms / 1000).toFixed(1)} s)`);
+}
+
 async function initGemini(key) {
   const API = process.env.GEMINI_API_BASE || "https://generativelanguage.googleapis.com/v1beta";
   const headers = { "x-goog-api-key": key, "content-type": "application/json" };
@@ -177,10 +188,11 @@ async function initGemini(key) {
     const pick = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a))[0];
     // candidats par ordre de préférence : Flash-Lite stables (récent d'abord), puis Flash stables
     const sorted = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a));
-    candidates = [...new Set([...sorted(/^gemini-[\d.]+-flash-lite$/), ...sorted(/^gemini-[\d.]+-flash$/)])].slice(0, 6);
-    if (!candidates.length) candidates = [pick(/^gemini-[\d.]+-flash-lite/) || pick(/^gemini-[\d.]+-flash/)].filter(Boolean);
+    // Flash-Lite seulement : les modèles Flash n'ont qu'une vingtaine de requêtes gratuites par jour
+    candidates = sorted(/^gemini-[\d.]+-flash-lite$/).slice(0, 2);
+    if (!candidates.length) candidates = [pick(/^gemini-[\d.]+-flash-lite/)].filter(Boolean);
     model = candidates[0];
-    if (!model) throw new Error("aucun modèle Gemini Flash disponible pour cette clé");
+    if (!model) throw new Error("aucun modèle Gemini Flash-Lite disponible pour cette clé");
   }
   const minGap = 60000 / +(process.env.GEMINI_RPM || 8); // rythme sous la limite de requêtes par minute
   let last = 0;
@@ -194,6 +206,7 @@ async function initGemini(key) {
         const wait = last + minGap - Date.now();
         if (wait > 0) await sleep(wait);
         last = Date.now();
+        const t0 = Date.now(), usedModel = self.model;
         const r = await fetch(`${API}/models/${self.model}:generateContent`, {
           method: "POST", headers,
           body: JSON.stringify({
@@ -203,6 +216,7 @@ async function initGemini(key) {
           }),
           signal: AbortSignal.timeout(60000),
         }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
+        logRequest(usedModel, r.ok ? 200 : r.status, Date.now() - t0);
         if (r.ok) {
           const j = await r.json();
           self.used++;
@@ -432,11 +446,22 @@ async function main() {
       if (++streak >= 3 && llm) { llm.exhausted = true; console.warn("3 échecs d'affilée : arrêt des fiches pour cette édition."); }
     }
   });
+  if (llm) {
+    usage.requests ||= { total: 0, byStatus: {} };
+    usage.requests.total += reqLog.total;
+    for (const [k, v] of Object.entries(reqLog.byStatus)) usage.requests.byStatus[k] = (usage.requests.byStatus[k] || 0) + v;
+  }
   if (llm) { usage.count += llm.used; await mkdir(path.dirname(USAGE_FILE), { recursive: true }); await writeFile(USAGE_FILE, JSON.stringify(usage)); }
   for (const s of stories) if (!s.summary) s.summary = fallbackSummary(s);
   for (const s of stories) s.sources = s.sources.map(({ name, title, link }) => ({ name, title, link }));
 
-  const cult = await culture(date);
+  // Wikipédia : une seule fois par jour (première édition) ; ensuite on reprend la culture déjà publiée
+  let cult = null;
+  try {
+    const prevEd = JSON.parse(await readFile(path.join(DATA, "latest.json"), "utf8"));
+    if (prevEd.date === date && prevEd.culture?.featured) { cult = prevEd.culture; console.log("Culture : reprise de l'édition du matin (Wikipédia déjà interrogé aujourd'hui)."); }
+  } catch {}
+  if (!cult) cult = await culture(date);
 
   // purge du cache (4 jours)
   for (const [k, v] of Object.entries(cache)) if (now - v.at > 4 * 864e5) delete cache[k];
@@ -447,7 +472,7 @@ async function main() {
     version: 2,
     date,
     generatedAt: new Date().toISOString(),
-    ai: llm ? { provider: llm.name, model: llm.model, newSummaries: llm.used, inputTokens: llm.inTok, outputTokens: llm.outTok } : null,
+    ai: llm ? { provider: llm.name, model: llm.model, newSummaries: llm.used, inputTokens: llm.inTok, outputTokens: llm.outTok, requests: reqLog } : null,
     coffee,
     stories,
     categories: cats.map((c) => ({ id: c.id, label: c.label, emoji: c.emoji, priority: c.priority || [], stories: [...new Set(c.items.map((i) => byLink.get(i.link)))] })),
@@ -477,6 +502,7 @@ async function main() {
   }
   await writeFile(path.join(DATA, "index.json"), JSON.stringify({ days, updatedAt: edition.generatedAt }));
   const aiCount = stories.filter((s) => s.summary.ai).length;
+  if (reqLog.total) console.log(`Requêtes Gemini de cette édition : ${reqLog.total} (${Object.entries(reqLog.byStatus).map(([k, v]) => `${k === "200" ? "ok" : k}: ${v}`).join(", ")}) ; par modèle : ${JSON.stringify(reqLog.byModel)} ; aujourd'hui : ${usage.requests?.total ?? reqLog.total} requêtes ${JSON.stringify(usage.requests?.byStatus || {})}.`);
   console.log(`Édition ${date} : ${all.length} articles, ${stories.length} sujets (${aiCount} résumés IA dont ${llm?.used ?? 0} nouveaux, ${todo.length - (llm?.used ?? 0)} en attente ; ${usage.count}/${MAX_PER_DAY} aujourd'hui), culture : ${cult.featured ? "ok" : "absente"}.`);
   if (llm) {
     console.log(`Consommation ${llm.name} (${llm.model}) : ${llm.inTok} jetons en entrée, ${llm.outTok} en sortie.`);

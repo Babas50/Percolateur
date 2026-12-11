@@ -2,8 +2,9 @@ name: Édition quotidienne
 
 on:
   schedule:
-    # toutes les 20 minutes : scripts/should-run.mjs ne lance que la première édition de chaque créneau (6h, 12h, 18h à Paris)
-    - cron: "7,27,47 * * * *"
+    # secours (le lancement principal vient d'une tâche planifiée à 6h02 et 15h32) : autour de 6h00 et 15h30 à Paris,
+    # en heure d'hiver comme d'été ; scripts/should-run.mjs ne laisse passer que la première édition de chaque créneau
+    - cron: "17,47 4,5,13,14 * * *"
   workflow_dispatch:
     inputs:
       auto:

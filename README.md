@@ -52,7 +52,7 @@ GitHub Actions (3 fois par jour)          GitHub Pages
 3. **Actions → Édition quotidienne → Run workflow** pour la première édition.
 4. Ouvrez `https://<votre-compte>.github.io/infos-quotidiennes/`, puis « Installer » ou « Ajouter à l'écran d'accueil ».
 
-Les éditions sont ensuite produites automatiquement à **6h, 12h et 18h, heure de Paris**, été comme hiver (GitHub peut les retarder de quelques minutes à une demi-heure).
+Les éditions sont ensuite produites automatiquement à **6h00 et 15h30, heure de Paris**, été comme hiver. Le lancement principal vient d'une tâche planifiée (6h02 et 15h32) ; le réveil planifié de GitHub sert de secours, car GitHub retarde ou saute souvent ses réveils. `scripts/should-run.mjs` empêche toute édition en double.
 
 ### Fiches résumées par IA (recommandé)
 
@@ -65,7 +65,7 @@ Sans clé, l'appli affiche seulement le chapô (2 ou 3 lignes) fourni par chaque
 3. Copiez la clé.
 4. Sur GitHub : **Settings → Secrets and variables → Actions → New repository secret**, nom `GEMINI_API_KEY`, collez la clé.
 
-Le modèle est choisi automatiquement (le « Flash-Lite » stable le plus récent) ; le journal de l'Action indique lequel. Le niveau gratuit limite le nombre de requêtes par minute et par jour : la collecte s'y adapte (une requête toutes les 7,5 secondes, reprise après un refus temporaire). Si le quota du jour est atteint, les sujets restants gardent le chapô de l'éditeur et seront résumés à l'édition suivante. Les limites exactes de votre clé sont visibles sur https://aistudio.google.com/rate-limit. À savoir : sur le niveau gratuit, Google peut utiliser les contenus envoyés pour améliorer ses produits (ici, des articles de presse publics).
+Le modèle est choisi automatiquement parmi les « Flash-Lite » stables (le plus récent d'abord, puis le précédent en secours). Les modèles « Flash » ne sont pas utilisés : leur quota gratuit est d'environ 20 requêtes par jour ; le journal de l'Action indique lequel. Le niveau gratuit limite le nombre de requêtes par minute et par jour : la collecte s'y adapte (une requête toutes les 7,5 secondes, reprise après un refus temporaire). Si le quota du jour est atteint, les sujets restants gardent le chapô de l'éditeur et seront résumés à l'édition suivante. Les limites exactes de votre clé sont visibles sur https://aistudio.google.com/rate-limit. À savoir : sur le niveau gratuit, Google peut utiliser les contenus envoyés pour améliorer ses produits (ici, des articles de presse publics).
 
 Variables facultatives (**Settings → Secrets and variables → Actions → Variables**) : `GEMINI_MODEL` pour imposer un modèle, `GEMINI_RPM` pour changer le rythme (8 requêtes par minute par défaut).
 
@@ -79,7 +79,7 @@ Modèle par défaut `claude-haiku-5-5` (variable `CLAUDE_MODEL` pour en changer)
 
 #### Garde-fous
 
-Chaque fiche n'est rédigée qu'une fois (cache de 4 jours). Au plus 60 nouvelles fiches et 25 minutes de rédaction par édition (`MAX_SUMMARIES`, `LLM_BUDGET_MIN`), 150 fiches par jour (`MAX_SUMMARIES_PER_DAY`). Si un modèle Gemini est saturé, la collecte bascule sur un autre. La consommation de chaque passage est affichée dans le journal de l'Action.
+Chaque fiche n'est rédigée qu'une fois (cache de 4 jours). Au plus 75 nouvelles fiches et 25 minutes de rédaction par édition (`MAX_SUMMARIES`, `LLM_BUDGET_MIN`), 150 fiches par jour (`MAX_SUMMARIES_PER_DAY`). Si un modèle Gemini est saturé, la collecte bascule sur l'autre Flash-Lite. Le résumé Wikipédia de la page Culture n'est fait qu'une fois par jour, à l'édition du matin. Chaque requête Gemini est inscrite dans le journal de l'Action (modèle, réponse : ok, 429 quota, 503 saturé...), avec un total par édition et par jour (aussi enregistré dans `public/data/cache/usage.json`).
 
 ## Rubriques, priorités et sources
 

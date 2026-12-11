@@ -207,7 +207,7 @@ async function geminiDefs(items) {
     const names = (await r.json()).models.filter((m) => m.supportedGenerationMethods?.includes("generateContent")).map((m) => m.name.replace(/^models\//, ""));
     const ver = (n) => parseFloat((n.match(/gemini-(\d+(?:\.\d+)?)/) || [0, 0])[1]);
     const sorted = (re) => names.filter((n) => re.test(n)).sort((a, b) => ver(b) - ver(a));
-    models = [...new Set([...sorted(/^gemini-[\d.]+-flash$/), ...sorted(/^gemini-[\d.]+-flash-lite$/)])].slice(0, 5);
+    models = sorted(/^gemini-[\d.]+-flash-lite$/).slice(0, 2); // Flash-Lite seulement (quota Flash trop faible)
   }
   const system = `Tu es verbicruciste. Tu écris les définitions d'une grille de mots fléchés française, pour le grand public.
 Pour chaque mot : une définition très courte (2 à 4 mots, 22 caractères maximum), sans ambiguïté, qui mène à CE mot exact (respecte la forme : pluriel, féminin, conjugaison ; par exemple « Ils chantent » pour CHANTENT, « Fleurs rouges » pour ROSES).
@@ -223,6 +223,7 @@ Réponds en JSON : un tableau d'objets {n, def} dans le même ordre, un par mot.
         generationConfig: { responseMimeType: "application/json", responseSchema: schema, maxOutputTokens: 4096, temperature: 0.4 } }),
       signal: AbortSignal.timeout(90000),
     }).catch((e) => ({ ok: false, status: 0, text: async () => e.message }));
+    console.log(`[gemini] mots fléchés ${model} ${r.ok ? "ok" : r.status === 429 ? "429 quota" : r.status === 503 ? "503 saturé" : "erreur " + r.status}`);
     if (r.ok) {
       const j = await r.json();
       const text = (j.candidates?.[0]?.content?.parts || []).map((p) => p.text || "").join("");
