@@ -377,7 +377,7 @@ async function main() {
   const cats = [];
 
   for (const cat of conf.categories) {
-    // f.require : on ne garde d'un flux que les articles qui citent un de ces mots (ex. Bagneux dans le flux 92)
+    // f.require : on ne garde d'un flux que les articles qui citent un de ces mots (ex. le nom d'une commune dans un flux départemental)
     const results = await Promise.allSettled(cat.feeds.map((f) => get(f.url).then((x) => { const items = parseFeed(x, f.name); const req = f.require?.length ? kwMatcher(f.require) : null; return req ? items.filter((i) => req(`${i.title} ${i.excerpt}`)) : items; })));
     let items = [];
     results.forEach((r, i) => {

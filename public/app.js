@@ -235,7 +235,7 @@ const views = {
             <input type="hidden" name="cid">
             <div class="row"><label style="width:80px">Icône<input name="emoji" maxlength="2" placeholder="⚽"></label><label style="flex:1">Nom<input name="label" required placeholder="Ex. : Sport, Climat, Ma région…"></label></div>
             <label>Mots-clés (virgules, « - » pour exclure)<input name="kw" required placeholder="climat, GIEC, canicule, sécheresse"></label>
-            <p class="muted small" style="margin:0">Chaque mot-clé est un mot ou une courte expression cherchée telle quelle dans les sujets du jour. Écrivez « Bagneux, 92220 » plutôt qu'une phrase. La catégorie ne trie que les sujets déjà collectés : pour un thème que les journaux nationaux couvrent peu, demandez une nouvelle source.</p>
+            <p class="muted small" style="margin:0">Chaque mot-clé est un mot ou une courte expression cherchée telle quelle dans les sujets du jour. Écrivez « Lyon, 69000 » plutôt qu'une phrase. La catégorie ne trie que les sujets déjà collectés : pour un thème que les journaux nationaux couvrent peu, demandez une nouvelle source.</p>
             <div class="row"><button class="btn primary">Enregistrer la catégorie</button></div>
           </form>
         </div>
